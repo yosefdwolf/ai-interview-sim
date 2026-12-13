@@ -1,0 +1,439 @@
+/**
+ * Drives the production build in Chrome with a fake microphone. Needs macOS (`say`), Chrome and
+ * Postgres binaries; uses a throwaway database and local stand-ins for the AI services.
+ *   npm run test:e2e            SKIP_BUILD=1 reuses the last test build
+ */
+import assert from "node:assert/strict";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import { SignJWT } from "jose";
+import pg from "pg";
+import { chromium, type Page } from "playwright-core";
+import { control, startFakes } from "./fakes.mts";
+
+const PORT = 3111, FAKES = 3112, PG = 3113;
+const SITE = `http://localhost:${PORT}`;
+const SECRET = "test-secret-test-secret-test-secret-0123";
+const shots = path.resolve("test-results");
+const tmp = mkdtempSync(path.join(tmpdir(), "interview-e2e-"));
+mkdirSync(shots, { recursive: true });
+
+const env = {
+  PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: "production",
+  DATABASE_URL: `postgres://postgres@127.0.0.1:${PG}/postgres`,
+  SESSION_SECRET: SECRET, TEAM_EMAILS: "team@test.dev", INSTRUCTOR_EMAILS: "prof@test.dev",
+  DEEPGRAM_API_KEY: "test-deepgram", DEEPGRAM_BASE_URL: `http://localhost:${FAKES}`,
+  ANTHROPIC_API_KEY: "test-anthropic", ANTHROPIC_BASE_URL: `http://localhost:${FAKES}`,
+  SUPABASE_URL: `http://localhost:${FAKES}`, SUPABASE_SERVICE_KEY: "test-supabase",
+} as NodeJS.ProcessEnv;
+
+const sound = (text: string, name: string) => {
+  const f = path.join(tmp, name);
+  execFileSync("say", ["-o", f, "--file-format=WAVE", "--data-format=LEI16@44100", text]);
+  return f;
+};
+const mic = sound("So last year I worked with Marguerite on a library app, and we had thirty seven bugs to fix before the launch, and I wrote a script.", "mic.wav");
+const voice = readFileSync(sound("Tell me more.", "voice.wav"));
+
+execFileSync("initdb", ["-D", `${tmp}/pg`, "-U", "postgres", "-A", "trust"], { stdio: "ignore" });
+const postgres = spawn("postgres", ["-D", `${tmp}/pg`, "-p", String(PG), "-k", "", "-h", "127.0.0.1"], { stdio: "ignore", env: { ...process.env, LC_ALL: "C" } });
+const stopFakes = await startFakes(FAKES, voice);
+if (!process.env.SKIP_BUILD) execFileSync("npx", ["next", "build"], { env, stdio: ["ignore", "ignore", "inherit"] });
+const site = spawn("node", ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env, stdio: ["ignore", "pipe", "pipe"] });
+let serverLog = "";
+site.stdout.on("data", (d) => (serverLog += d));
+site.stderr.on("data", (d) => (serverLog += d));
+const db = new pg.Pool({ connectionString: env.DATABASE_URL });
+db.on("error", () => {});
+for (let i = 0; ; i++) {
+  if (await fetch(`${SITE}/setup`).then((r) => r.ok, () => false)) break;
+  if (i > 60) throw new Error(`Site did not start:\n${serverLog}`);
+  await new Promise((r) => setTimeout(r, 500));
+}
+
+const args = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${mic}`, "--autoplay-policy=user-gesture-required"];
+const browser = await chromium.launch({ channel: "chrome", args });
+const problems: string[] = [];
+
+async function person(email: string, opts: { accepted?: boolean; phone?: boolean; mic?: boolean } = {}) {
+  // Make sure the schema exists, then create the account the way a Google sign-in would.
+  const id = randomUUID();
+  await fetch(`${SITE}/setup`, { redirect: "manual", headers: { cookie: `session=${await token(id)}` } });
+  await db.query("insert into users (id, google_sub, email, name, notice_accepted_at) values ($1, $2, $3, $4, $5)", [id, email, email, email.split("@")[0], opts.accepted === false ? null : new Date()]);
+  const ctx = await browser.newContext({ baseURL: SITE, ...(opts.phone ? { viewport: { width: 375, height: 740 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1200, height: 850 } }) });
+  if (opts.mic !== false) await ctx.grantPermissions(["microphone"]);
+  await ctx.addCookies([{ name: "session", value: await token(id), url: SITE, httpOnly: true, sameSite: "Lax" }]);
+  const page = await ctx.newPage();
+  page.on("console", (m) => m.type() === "error" && !/status of (4|5)\d\d|ERR_INTERNET_DISCONNECTED/.test(m.text()) && problems.push(`${email}: ${m.text()}`));
+  page.on("pageerror", (e) => problems.push(`${email}: ${e.message}`));
+  return { id, ctx, page };
+}
+const token = (id: string) => new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject(id).setExpirationTime("1h").sign(new TextEncoder().encode(SECRET));
+const shot = (p: Page, name: string) => p.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+const noSideScroll = async (p: Page) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${p.url()} scrolls sideways`);
+
+async function begin(page: Page, role = "") {
+  await page.goto("/setup");
+  if (role) await page.getByLabel("Target role").fill(role);
+  assert.ok(await page.getByRole("button", { name: "Start interview" }).isDisabled(), "Start is locked before the microphone check");
+  await page.getByRole("button", { name: "Turn on microphone" }).click();
+  await page.getByText("We can hear you.").waitFor();
+  await page.getByRole("button", { name: "Start interview" }).click();
+  await page.waitForURL(/\/interview\//);
+  return page.url().split("/").pop()!;
+}
+const yourTurn = (page: Page) => page.getByText(/^Your turn/).waitFor();
+async function answer(page: Page, ms = 1500) {
+  await yourTurn(page);
+  await page.waitForTimeout(ms);
+  await page.getByRole("button", { name: "Done answering" }).click();
+  await page.getByText(/^Your turn/).waitFor({ state: "detached" });
+}
+
+let passed = 0, failed = 0;
+async function check(name: string, fn: () => Promise<void>) {
+  if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
+  control.answers = []; control.fail = {}; control.delayMs = {}; control.captionsUp = true;
+  const t = Date.now();
+  try {
+    await fn();
+    passed++;
+    console.log(`ok    ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`);
+  } catch (e) {
+    failed++;
+    console.log(`FAIL  ${name}\n      ${(e as Error).message.split("\n").slice(0, 6).join("\n      ")}`);
+    for (const c of browser.contexts()) for (const p of c.pages()) console.log("      at", p.url(), (await p.locator("#main").innerText().catch(() => "")).slice(0, 300).replace(/\n+/g, " | ")), await p.screenshot({ path: `${shots}/fail-${failed}.png` }).catch(() => {});
+  }
+  for (const c of browser.contexts()) await c.close();
+}
+
+try {
+  await check("1. signed out, Setup and History show sign-in and nothing else", async () => {
+    const page = await (await browser.newContext({ baseURL: SITE })).newPage();
+    for (const p of ["/setup", "/history", "/team", `/interviews/${randomUUID()}`]) {
+      await page.goto(p);
+      assert.match(page.url(), /\/signin\?next=/);
+      await page.getByRole("link", { name: "Sign in with Google" }).waitFor();
+    }
+    for (const p of ["/", "/example", "/guide", "/privacy"]) assert.equal((await page.goto(p))!.status(), 200);
+    assert.equal((await page.request.get(`/api/team/export`)).status(), 401);
+    assert.equal((await page.request.get(`/auth/dev?email=team@test.dev`, { maxRedirects: 0 })).status(), 404, "dev sign-in is off in production");
+  });
+
+  await check("2. a new account must accept the notice", async () => {
+    const { page } = await person("new@test.dev", { accepted: false });
+    await page.goto("/history");
+    assert.match(page.url(), /\/notice/);
+    assert.equal((await page.request.post("/api/interviews", { data: { length: 3 } })).status(), 403);
+    await shot(page, "notice");
+    await page.getByRole("button", { name: "I accept" }).click();
+    await page.waitForURL(/\/history$/);
+  });
+
+  await check("3, 4, 5, 6, 8, 10, 11, 13. a full Short interview", async () => {
+    const { page, ctx } = await person("ann@test.dev");
+    const id = await begin(page, "Software intern");
+    await page.getByText("The interviewer is speaking").waitFor();
+    await yourTurn(page);
+    await page.getByText(/worked with Marguerite/).waitFor(); // live captions
+    await shot(page, "interview");
+    await page.waitForTimeout(15_000);
+    assert.ok(await page.getByRole("button", { name: "Done answering" }).isEnabled(), "a long wait does not end the turn");
+    control.answers = ["Um so I um worked with Marguerite {15} and um we had um 37 bugs um to fix."];
+    const t = Date.now();
+    await page.getByRole("button", { name: "Done answering" }).click();
+    await page.getByText("You mentioned Marguerite").waitFor();
+    await page.getByText("The interviewer is speaking").waitFor();
+    assert.ok(Date.now() - t < 5000, "the next question starts within 5 seconds");
+    // Question 1 gets two follow-ups, questions 2 and 3 get one: 7 answers in all.
+    for (let i = 0; i < 6; i++) await answer(page);
+    const ended = Date.now();
+    await page.waitForURL(/\/interviews\//);
+    await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
+    assert.ok(Date.now() - ended < 60_000);
+    assert.equal(await page.locator(".fixes li").count(), 3);
+    assert.equal(await page.locator("article.answer").count(), 7);
+    assert.equal(await page.locator("article blockquote").count(), 7);
+    const first = page.locator("#answer-1");
+    assert.match(await first.locator("dl").innerText(), /Filler words\s+5\b/);
+    assert.match(await first.locator("dl").innerText(), /Answer length[\s\S]*Rambling[\s\S]*Time to start/);
+    assert.equal(await page.getByText("words nobody ever said here").count(), 0, "a made-up quote is replaced");
+    assert.ok((await page.locator(".fixes a").last().innerText()).includes("answer 7"), "a fix cannot point past the last answer");
+    await first.getByText("Transcript", { exact: true }).click();
+    assert.match(await first.locator(".script").innerText(), /\[15 sec pause\]/);
+    await first.getByRole("button", { name: "Play recording" }).click();
+    await first.getByRole("button", { name: "Pause" }).waitFor();
+    await page.waitForFunction(() => document.querySelector("audio")!.currentTime > 0.3);
+    await first.locator("[data-w]").nth(3).click();
+    await page.waitForFunction(() => document.querySelector("audio")!.currentTime > 2);
+    await page.locator("audio").first().evaluate((a: HTMLAudioElement) => a.pause());
+    await page.getByRole("button", { name: "4", exact: true }).click();
+    await page.getByText("Saved. Thank you.").waitFor();
+    await shot(page, "report");
+
+    const text = async () => (await page.locator("#main").innerText()).replace(/\d+:\d\d \/ /g, "");
+    await page.reload();
+    const before = await text();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.waitForURL(`${SITE}/`);
+    await page.goto("/history");
+    assert.match(page.url(), /signin/);
+    const [{ id: owner }] = (await db.query("select id from users where email = 'ann@test.dev'")).rows;
+    await ctx.addCookies([{ name: "session", value: await token(owner), url: SITE }]);
+    await page.goto("/history");
+    await shot(page, "history");
+    await page.getByRole("link", { name: "Open" }).click();
+    await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
+    assert.equal(await text(), before, "the saved report is unchanged");
+
+    const [turn] = (await db.query("select id from turns where interview_id = $1 order by position", [id])).rows;
+    const range = await page.request.get(`/api/turns/${turn.id}/audio`, { headers: { range: "bytes=0-1" } });
+    assert.equal(range.status(), 206);
+    const bob = await person("bob@test.dev");
+    assert.equal((await bob.page.goto(`/interviews/${id}`))!.status(), 404);
+    assert.equal(await bob.page.getByText("Marguerite").count(), 0);
+    for (const u of [`/api/turns/${turn.id}/audio`, `/api/turns/${turn.id}/speech`, `/api/interviews/${id}`, "/api/team/export"]) assert.equal((await bob.page.request.get(u)).status(), 404, u);
+    for (const u of ["report", "end", "resume", "captions"]) assert.equal((await bob.page.request.post(`/api/interviews/${id}/${u}`)).status(), u === "resume" ? 409 : 404, u);
+    assert.equal((await bob.page.request.delete(`/api/interviews/${id}`)).status(), 404);
+    assert.equal((await bob.page.goto("/team"))!.status(), 404);
+
+    await page.goto("/history");
+    await page.getByRole("button", { name: "Delete this interview" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).last().click();
+    await page.getByText("Nothing here yet").waitFor();
+    assert.equal((await page.goto(`/interviews/${id}`))!.status(), 404);
+
+    const team = await person("team@test.dev");
+    await team.page.goto("/team");
+    await team.page.locator("td", { hasText: "deleted by user" }).waitFor();
+    await shot(team.page, "team");
+    const [dl] = await Promise.all([team.page.waitForEvent("download"), team.page.getByRole("link", { name: "Export interviews" }).click()]);
+    const file = `${tmp}/export.json`;
+    await dl.saveAs(file);
+    const data = JSON.parse(readFileSync(file, "utf8"));
+    const mine = data.interviews.find((i: any) => i.id === id);
+    assert.ok(mine.deleted_at && mine.turns.length === 7 && mine.report.content.fixes.length === 3 && mine.rating.score === 4 && mine.ai_calls.length > 15);
+    await team.page.goto(`/interviews/${id}`);
+    await team.page.getByRole("heading", { name: "AI call log" }).waitFor();
+    await team.page.getByText("deleted by the user").waitFor();
+    // Spec D2: the export alone is enough to run the analyzer again.
+    const { stdout: out } = await promisify(execFile)(path.resolve("node_modules/.bin/tsx"), [path.resolve("scripts/reanalyze.ts"), file, "--id", id], { env, cwd: tmp });
+    assert.match(out, /Fix number 1/);
+  });
+
+  await check("7. ending after one answer gives a report on it", async () => {
+    const { page } = await person("cat@test.dev");
+    await begin(page);
+    await yourTurn(page);
+    await page.waitForTimeout(1200);
+    await page.getByRole("button", { name: "End interview" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "End interview" }).click();
+    await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
+    assert.equal(await page.locator("article.answer").count(), 1);
+    await page.getByText(/Ended early/).waitFor();
+  });
+
+  await check("9. the fourth interview of the day is refused, and failed ones are free", async () => {
+    const { page, id } = await person("dan@test.dev");
+    const add = (status: string) => db.query("insert into interviews (id, user_id, length, status, ended_at) values ($1, $2, 3, $3, now())", [randomUUID(), id, status]);
+    await add("failed"); await add("completed"); await add("ended_early");
+    // Two tabs racing for the last one: only one may win.
+    const r = await Promise.all([1, 2].map(() => page.request.post("/api/interviews", { data: { length: 3 } })));
+    assert.deepEqual(r.map((x) => x.status()).sort(), [200, 429]);
+    await page.goto("/setup");
+    await page.getByText("You’ve used all 3 interviews for today.").waitFor();
+    await page.getByText(/start again \w+day/).waitFor();
+    assert.ok(await page.getByRole("button", { name: "Start interview" }).isDisabled());
+    await shot(page, "capped");
+  });
+
+  await check("12. a blocked microphone shows instructions and Start stays locked", async () => {
+    const other = await chromium.launch({ channel: "chrome", args: ["--deny-permission-prompts"] });
+    const ctx = await other.newContext({ baseURL: SITE });
+    const { id } = await person("eve@test.dev");
+    await ctx.addCookies([{ name: "session", value: await token(id), url: SITE }]);
+    const page = await ctx.newPage();
+    await page.goto("/setup");
+    const on = page.getByRole("button", { name: /Turn on microphone|Try again/ });
+    await on.click();
+    await page.getByText(/blocking the microphone|No microphone found/).waitFor();
+    assert.ok(await page.getByRole("button", { name: "Start interview" }).isDisabled());
+    await shot(page, "mic-blocked");
+    await other.close();
+  });
+
+  await check("14. no keys in anything the browser receives", async () => {
+    const { page } = await person("fay@test.dev");
+    const bodies: Promise<string>[] = [];
+    page.on("response", (r) => bodies.push(r.text().catch(() => "")));
+    await begin(page);
+    await yourTurn(page);
+    const all = (await Promise.all(bodies)).join("\n");
+    for (const k of ["test-deepgram", "test-anthropic", "test-supabase", SECRET]) assert.ok(!all.includes(k), `${k} reached the browser`);
+  });
+
+  await check("an empty answer is asked for again", async () => {
+    const { page } = await person("gus@test.dev");
+    await begin(page);
+    control.answers = [""];
+    await answer(page);
+    await page.getByText("We didn't catch any words").waitFor();
+    await yourTurn(page);
+    await answer(page);
+    await page.getByText("You mentioned Marguerite").waitFor();
+  });
+
+  await check("one AI failure is retried; two save the interview as failed", async () => {
+    const { page } = await person("hal@test.dev");
+    const id = await begin(page);
+    control.fail.listen = 1;
+    await answer(page);
+    await page.getByText("You mentioned Marguerite").waitFor();
+    control.fail.followup = 2;
+    await answer(page);
+    await page.getByText("saved as failed").waitFor();
+    await shot(page, "failed");
+    const { rows } = await db.query("select status from interviews where id = $1", [id]);
+    assert.equal(rows[0].status, "failed");
+    assert.equal((await db.query("select count(*)::int as n from ai_calls where interview_id = $1 and error is not null", [id])).rows[0].n, 3);
+    await page.getByRole("link", { name: "See a report on" }).click();
+    await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
+    assert.equal(await page.locator("article.answer").count(), 2, "the answer that was captured is kept");
+    await page.goto("/setup");
+    await page.getByRole("button", { name: "Turn on microphone" }).click();
+    await page.getByText("3 of 3 interviews left today").waitFor();
+  });
+
+  await check("questions that cannot be written are reported on Setup", async () => {
+    const { page } = await person("ian@test.dev");
+    control.fail.plan = 2;
+    await page.goto("/setup");
+    await page.getByRole("button", { name: "Turn on microphone" }).click();
+    await page.getByText("We can hear you.").waitFor();
+    await page.getByRole("button", { name: "Start interview" }).click();
+    await page.getByText("This doesn't count toward today's limit").waitFor();
+  });
+
+  await check("a dropped connection keeps the recording and sends it again", async () => {
+    const { page, ctx } = await person("joy@test.dev");
+    await begin(page);
+    await yourTurn(page);
+    await page.waitForTimeout(1200);
+    await ctx.setOffline(true);
+    await page.getByRole("button", { name: "Done answering" }).click();
+    await page.getByText("can't reach the site").waitFor();
+    await shot(page, "offline");
+    await ctx.setOffline(false);
+    await page.getByRole("button", { name: "Send my answer again" }).click();
+    await page.getByText("You mentioned Marguerite").waitFor();
+  });
+
+  await check("closing the tab ends the interview early, and it can be picked up again", async () => {
+    const { page, id: user } = await person("kim@test.dev");
+    const id = await begin(page);
+    await answer(page);
+    await page.getByText("You mentioned Marguerite").waitFor();
+    page.on("dialog", (d) => void d.accept());
+    await page.goto("/history");
+    await page.getByText("Ended early").waitFor();
+    assert.equal((await db.query("select end_reason from interviews where user_id = $1", [user])).rows[0].end_reason, "connection_lost");
+    await page.getByRole("link", { name: "Open" }).click();
+    await page.getByText("This interview was cut off").waitFor();
+    await page.getByRole("link", { name: "Continue the interview" }).click();
+    await page.getByRole("button", { name: "Continue the interview" }).click();
+    await page.getByText("You mentioned Marguerite").waitFor();
+    await answer(page);
+    await page.waitForFunction(() => !document.body.innerText.includes("thinking about"));
+    assert.equal((await db.query("select count(*)::int as n from turns where interview_id = $1 and answered_at is not null", [id])).rows[0].n, 2);
+  });
+
+  await check("a silent connection loss is noticed by the server", async () => {
+    const { page, id } = await person("lee@test.dev");
+    await db.query("insert into interviews (id, user_id, length, last_seen_at) values ($1, $2, 3, now() - interval '3 minutes')", [randomUUID(), id]);
+    await page.goto("/history");
+    await page.getByText("Ended early").waitFor();
+  });
+
+  await check("a failed report offers Retry", async () => {
+    const { page } = await person("mia@test.dev");
+    await begin(page);
+    await yourTurn(page);
+    await page.waitForTimeout(1200);
+    control.fail.overall = 2;
+    await page.getByRole("button", { name: "End interview" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "End interview" }).click();
+    await page.getByText("We couldn't write your report").waitFor();
+    await page.getByRole("button", { name: "Retry" }).click();
+    await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
+  });
+
+  await check("no voice and no captions: the interview still works", async () => {
+    const { page } = await person("ned@test.dev");
+    control.captionsUp = false;
+    control.fail.speak = 2;
+    await begin(page);
+    await page.getByRole("button", { name: "Skip to my answer" }).click({ timeout: 8000 }).catch(() => {});
+    await yourTurn(page);
+    await page.getByText("Live transcript isn't available").waitFor();
+    await page.waitForTimeout(1200);
+    await page.getByRole("button", { name: "Done answering" }).click();
+    await page.getByText("You mentioned Marguerite").waitFor();
+  });
+
+  await check("bad input and cross-site requests are refused", async () => {
+    const { page } = await person("oli@test.dev");
+    const post = (data: unknown, headers = {}) => page.request.post("/api/interviews", { data: data as any, headers });
+    assert.equal((await post({ length: 4 })).status(), 400);
+    assert.equal((await post({ length: 3, role: "x".repeat(81) })).status(), 400);
+    assert.equal((await post({ length: 3 }, { origin: "https://evil.example" })).status(), 403);
+    assert.equal((await page.goto("/interviews/not-an-id"))!.status(), 404);
+    assert.equal((await page.goto("/nowhere"))!.status(), 404);
+    await page.goto("/signin?next=//evil.example");
+    assert.equal(page.url(), `${SITE}/setup`);
+  });
+
+  await check("every page fits a phone, and a phone can do an interview", async () => {
+    const { page } = await person("pat@test.dev", { phone: true });
+    for (const p of ["/", "/example", "/guide", "/privacy", "/setup", "/history"]) {
+      await page.goto(p);
+      await noSideScroll(page);
+      await shot(page, `phone${p.replace("/", "-")}`);
+    }
+    await begin(page, "Nurse");
+    await yourTurn(page);
+    await noSideScroll(page);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${shots}/phone-interview.png` });
+    await page.getByRole("button", { name: "End interview" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "End interview" }).click();
+    await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
+    await noSideScroll(page);
+    await shot(page, "phone-report");
+    await page.goto("/history");
+    await noSideScroll(page);
+    await shot(page, "phone-history");
+    const t = await person("prof@test.dev", { phone: true });
+    await t.page.goto("/team");
+    await noSideScroll(t.page);
+    await shot(t.page, "phone-team");
+  });
+
+  if (!process.env.ONLY) {
+    const page = await (await browser.newContext({ baseURL: SITE, viewport: { width: 1200, height: 850 } })).newPage();
+    for (const p of ["/", "/example", "/signin"]) (await page.goto(p), await shot(page, `desktop${p.replace("/", "-")}`));
+  }
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (problems.length) console.log("Browser errors:\n" + [...new Set(problems)].join("\n"));
+} finally {
+  if (failed) console.log(serverLog.split("\n").slice(-40).join("\n"));
+  await browser.close();
+  await db.end().catch(() => {});
+  site.kill();
+  stopFakes();
+  postgres.kill("SIGINT");
+  setTimeout(() => (rmSync(tmp, { recursive: true, force: true }), process.exit(failed || problems.length ? 1 : 0)), 1500);
+}

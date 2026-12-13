@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+.data/
+.env
+.env.*
+!.env.example
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+test-results/
+.DS_Store
+export-*.json
+reanalysis-*.json
