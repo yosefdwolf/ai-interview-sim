@@ -39,7 +39,8 @@ To run the real thing, with your own keys or your own copy online, follow [SETUP
 - Phones, not only laptops
 - Thirty minutes to pick up an interview after the page closes or the connection drops
 - A way to erase your recordings for good
-- Progress across interviews, and reports you can print
+- Progress: each report checks whether you fixed what the last one told you to, and History compares your first report with your latest
+- Reports you can print
 
 ## Finding your way around the code
 

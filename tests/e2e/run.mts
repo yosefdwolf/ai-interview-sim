@@ -467,6 +467,35 @@ try {
     await page.getByText("Ended early").waitFor();
   });
 
+  await check("the second report says how the first one's fix went", async () => {
+    const { page } = await person("sam@test.dev");
+    const short = async (role = "") => {
+      await begin(page, role);
+      await yourTurn(page);
+      await page.waitForTimeout(1200);
+      await page.getByRole("button", { name: "End interview" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "End interview" }).click();
+      await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
+    };
+    await short("Nurse");
+    assert.equal(await page.getByRole("heading", { name: "Since last time" }).count(), 0, "nothing to compare a first report with");
+    await page.getByRole("link", { name: "Practice again" }).click();
+    await page.getByText("Work on this from last time:").waitFor();
+    assert.equal(await page.getByLabel("Target role").inputValue(), "Nurse");
+    await shot(page, "setup-again");
+    await short();
+    await page.getByRole("heading", { name: "Since last time" }).waitFor();
+    await page.getByText("Getting there").waitFor();
+    await page.getByText(/Complete stories: 0 of 1, and 0 of 1 last time/).waitFor();
+    await shot(page, "since");
+    await page.goto("/history");
+    await page.getByText("0 of 1 in your first report").waitFor();
+    await shot(page, "history-progress");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await noSideScroll(page);
+    await shot(page, "history-phone");
+  });
+
   await check("a failed report offers Retry", async () => {
     const { page } = await person("mia@test.dev");
     await begin(page);

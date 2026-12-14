@@ -11,6 +11,15 @@ import { history, unfinished } from "@/lib/interviews";
 
 export const metadata: Metadata = { title: "History" };
 
+function Change({ label, from, to }: { label: string; from: string | number; to: string | number }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{to}<small>{from} in your first report</small></dd>
+    </div>
+  );
+}
+
 export default async function History() {
   const user = await requireUser("/history");
   const rows = await history(user); // marks lost interviews first, so the next line sees them
@@ -36,14 +45,13 @@ export default async function History() {
           <>
             {scored.length > 1 && latest && first && (
               <dl className="tiles">
-                <div><dt>Fillers a minute, first report</dt><dd>{first.fillersPerMinute}</dd></div>
-                <div><dt>Fillers a minute, latest</dt><dd>{latest.fillersPerMinute}</dd></div>
-                <div><dt>Average answer, first report</dt><dd>{clock(first.averageMs)}</dd></div>
-                <div><dt>Average answer, latest</dt><dd>{clock(latest.averageMs)}</dd></div>
+                <Change label="Complete stories" from={`${first.stories.complete} of ${first.stories.of}`} to={`${latest.stories.complete} of ${latest.stories.of}`} />
+                <Change label="Fillers a minute" from={first.fillersPerMinute} to={latest.fillersPerMinute} />
+                <Change label="Average answer" from={clock(first.averageMs)} to={clock(latest.averageMs)} />
               </dl>
             )}
             <table className="list">
-              <thead><tr><th>Date</th><th>Target role</th><th>Length</th><th>Status</th><th>Fillers a minute</th><th>Top fix</th><th><span className="sr">Actions</span></th></tr></thead>
+              <thead><tr><th>Date</th><th>Target role</th><th>Length</th><th>Status</th><th>Complete stories</th><th>Fillers a minute</th><th>Top fix</th><th><span className="sr">Actions</span></th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
@@ -51,6 +59,7 @@ export default async function History() {
                     <td className="wordy">{r.role ?? <span className="soft">No role given</span>}</td>
                     <td>{lengthName(r.length)}</td>
                     <td>{STATUS[r.status]}</td>
+                    <td className="num" data-l="Complete stories">{r.stats ? `${r.stats.stories.complete} of ${r.stats.stories.of}` : "–"}</td>
                     <td className="num" data-l="Fillers a minute">{r.stats?.fillersPerMinute ?? "–"}</td>
                     <td data-l="Top fix">{r.stats?.topFix ?? <span className="soft">{r.answers ? "No report yet" : "No answers"}</span>}</td>
                     <td>

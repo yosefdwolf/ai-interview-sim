@@ -29,7 +29,7 @@ async function main() {
     const turns = i.turns
       .filter((t: any) => t.answered_at)
       .map((t: any) => ({ id: t.id, position: t.position, questionIndex: t.question_index, kind: t.kind, prompt: t.prompt_text, transcript: t.transcript, words: t.words, audioMs: t.audio_ms }));
-    const next = await analyze(undefined, i.target_role, turns);
+    const next = await analyze(undefined, i.target_role, turns, i.report?.content?.last);
     const list = (r: any) => (r ? r.fixes.map((f: any, n: number) => `    ${n + 1}. ${f.title} (answer ${f.answer})`).join("\n") : "    no report");
     console.log(`\n${i.id}  ${i.target_role ?? "no role"}, ${turns.length} answers`);
     console.log(`  before, ${i.report?.prompt_version ?? "none"}:\n${list(i.report?.content)}`);

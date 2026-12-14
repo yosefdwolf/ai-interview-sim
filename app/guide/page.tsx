@@ -42,7 +42,8 @@ export default async function Guide() {
 
         <h2>Reading your report</h2>
         <ul>
-          <li><b>Top 3 things to fix</b> come first. Each one links to the answer it&rsquo;s about.</li>
+          <li><b>Since last time</b> appears from your second report on. It says whether you did the first thing your last report asked for, and how many of your main answers were complete stories, with all four parts.</li>
+          <li><b>Top 3 things to fix</b> are in order, most important first. Each one links to the answer it&rsquo;s about.</li>
           <li><b>The bar under each answer</b> is that answer drawn to scale: your words, filler words in yellow, and long silences striped. Click it to play from that point.</li>
           <li><b>The transcript</b> highlights every filler word. Click a word to hear it.</li>
           <li><b>Filler words</b> are um, uh and basically, plus so, like, you know, I mean, sort of, kind of, right, well, yeah, actually and literally when they add nothing. &ldquo;I like databases&rdquo; doesn&rsquo;t count.</li>

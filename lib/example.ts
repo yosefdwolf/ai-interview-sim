@@ -32,7 +32,7 @@ const SAMPLES: Sample[] = [
   {
     kind: "question", q: 0, start: 3.1, verdict: "needs work",
     prompt: "Tell me about a time you disagreed with a teammate. What did you do?",
-    script: "*Um,* so last spring, in my databases class, I had a project partner named Priya, and she wanted to *like* rewrite our whole backend two weeks before the deadline. {4} And I thought we should *uh* keep what we had, because it already passed most of the tests. So *um* we talked about it, and *you know* we went back and forth for a while. I made a list of what would break if we switched. {3.5} And *um* in the end it *kind of* worked out for everyone. *Basically* we got it in on time and it was fine.",
+    script: "*Um,* *so* last spring, in my databases class, I had a project partner named Priya, and she wanted to *like* rewrite our whole backend two weeks before the deadline. {4} And I thought we should *uh* keep what we had, because it already passed most of the tests. *So* *um* we talked about it, and *you know* we went back and forth for a while. I made a list of what would break if we switched. {3.5} And *um* in the end it *kind of* worked out for everyone. *Basically* we got it in on time and it was fine.",
     note: "You set up the disagreement clearly, and the list of what would break is a good specific action. The ending lets it down: we never learn what you decided or how it turned out.",
     quote: "in the end it kind of worked out for everyone",
     star: { situation: true, task: true, action: true, result: false },
@@ -81,4 +81,5 @@ export const exampleReport: ReportContent = {
     { title: "Stop once you have made the point", why: "In answer 3 the story was complete at “before hanging up,” and then you said it three more times.", tryThis: "Decide on your last sentence before you start. Say it once, then click Done answering.", answer: 3 },
   ],
   answers: built.map((b) => b.review),
+  last: { title: "Say what you did, not what the team did", why: "", stories: { complete: 0, of: 3 }, result: "yes", note: "In answer 1 you made the list yourself, and in answer 3 the mistake and the new habit are both yours." },
 };

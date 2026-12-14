@@ -51,7 +51,8 @@ function model(prompt: string) {
     return ["review", { answers }] as const;
   }
   const fix = (n: number) => ({ title: `Fix number ${n}`, why: "It happened here.", tryThis: "Say the result first.", answer: n === 3 ? 99 : 1 });
-  return ["overall", { summary: "Clear stories with soft endings.", strength: "Answer 1 named a real number.", first: fix(1), second: fix(2), third: fix(3) }] as const;
+  return ["overall", { summary: "Clear stories with soft endings.", strength: "Answer 1 named a real number.", first: fix(1), second: fix(2), third: fix(3),
+    ...(prompt.includes("Last interview, the first thing to fix was \"Fix number 1\"") && { lastFix: { result: "partly", note: "Answer 1 said the result first." } }) }] as const;
 }
 
 export function startFakes(port: number, voice: Buffer) {

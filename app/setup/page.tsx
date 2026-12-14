@@ -5,13 +5,13 @@ import { Shell } from "@/components/Shell";
 import { Unfinished } from "@/components/Unfinished";
 import { When } from "@/components/When";
 import { requireUser } from "@/lib/auth";
-import { allowance, unfinished } from "@/lib/interviews";
+import { allowance, unfinished, workOn } from "@/lib/interviews";
 
 export const metadata: Metadata = { title: "New interview" };
 
 export default async function Setup() {
   const user = await requireUser("/setup");
-  const [left, open] = await Promise.all([allowance(user), unfinished(user)]);
+  const [left, open, last] = await Promise.all([allowance(user), unfinished(user), workOn(user)]);
   return (
     <Shell user={user}>
       <div className="wrap">
@@ -21,7 +21,12 @@ export default async function Setup() {
         {!left.unlimited && left.left === 0 && (
           <p className="notice warn" style={{ marginTop: 20 }}><b>You&rsquo;ve used all 3 interviews for today.</b> You can start again <When iso={left.resetsAt} style="reset" />. <Link href="/history">Look back at your reports</Link>.</p>
         )}
-        <SetupForm allowance={left} />
+        {last && (
+          <p className="notice" style={{ marginTop: 20 }}>
+            <b>Work on this from last time:</b> {last.title}. Your next report will say how it went.
+          </p>
+        )}
+        <SetupForm allowance={left} lastRole={last?.role ?? ""} />
       </div>
     </Shell>
   );

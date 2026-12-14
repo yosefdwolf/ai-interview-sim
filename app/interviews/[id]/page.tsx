@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/PrintButton";
 import { Rating } from "@/components/Rating";
 import { RemoveInterview } from "@/components/RemoveInterview";
-import { Answers, Fixes } from "@/components/Report";
+import { Answers, Fixes, SinceLast } from "@/components/Report";
 import { ReportMaker } from "@/components/ReportMaker";
 import { Shell } from "@/components/Shell";
 import { When } from "@/components/When";
@@ -81,6 +81,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
               <p style={{ fontSize: "1.15rem" }}>{d.report.summary}</p>
               <p><b>What worked:</b> {d.report.strength}</p>
             </div>
+            <SinceLast report={d.report} />
             <Fixes report={d.report} />
           </>
         )}

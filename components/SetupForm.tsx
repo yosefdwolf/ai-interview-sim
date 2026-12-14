@@ -10,9 +10,9 @@ import { When } from "./When";
 
 const IDEAS = ["Software intern", "Data analyst", "Marketing assistant", "Nurse", "Teacher", "Accountant"];
 
-export function SetupForm({ allowance }: { allowance: Allowance }) {
+export function SetupForm({ allowance, lastRole }: { allowance: Allowance; lastRole: string }) {
   const router = useRouter();
-  const [role, setRole] = useState("");
+  const [role, setRole] = useState(lastRole);
   const [length, setLength] = useState<3 | 5>(3);
   const micStatus = useRef<HTMLParagraphElement>(null);
   const [mic, setMic] = useState<"off" | "opening" | "on">("off");

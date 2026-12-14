@@ -9,7 +9,7 @@ import { query, tx, type Query, type Row } from "./db";
 import { GOODBYE } from "./format";
 import { notFound, Problem } from "./http";
 import { norm, timing } from "./measures";
-import type { AnsweredTurn, ReportContent } from "./report-types";
+import { storiesIn, type AnsweredTurn, type LastTime, type ReportContent } from "./report-types";
 import { eraseAudio, putAudio } from "./storage";
 
 export const DAILY_LIMIT = 3;
@@ -380,6 +380,25 @@ export async function promptToSpeak(user: User, turnId: string, goodbye: boolean
 
 // ---------------------------------------------------------------- report
 
+/** The latest report still in this person's History, from before the given interview if there is one. */
+async function lastReport(userId: string, before?: Row) {
+  const [r] = await query(
+    `select i.target_role, r.content from interviews i join reports r on r.interview_id = i.id
+     where i.user_id = $1 and i.deleted_at is null and ($2::timestamptz is null or i.started_at < $2)
+     order by i.started_at desc limit 1`,
+    [userId, before?.started_at ?? null],
+  );
+  const content = r?.content as ReportContent | undefined;
+  const fix = content?.fixes[0];
+  if (!content || !fix) return null;
+  return { role: r.target_role as string | null, last: { title: fix.title, why: fix.why, stories: storiesIn(content.answers) } satisfies LastTime };
+}
+/** For Setup: what to work on this time. */
+export const workOn = async (user: User) => {
+  const r = await lastReport(user.id);
+  return r && { title: r.last.title, role: r.role };
+};
+
 /** Makes the report once. A second request while one is running reports progress instead of paying twice. */
 export async function makeReport(user: User, id: string) {
   const i = await visible(user, id);
@@ -395,7 +414,7 @@ export async function makeReport(user: User, id: string) {
   );
   if (!claimed.length) return { status: "generating" as const };
   try {
-    const content = await analyze(id, i.target_role, turns);
+    const content = await analyze(id, i.target_role, turns, (await lastReport(i.user_id, i))?.last);
     await tx(async (q) => {
       await q(
         `insert into reports (interview_id, prompt_version, model, content) values ($1, $2, $3, $4::jsonb)
@@ -447,7 +466,7 @@ const summaryOf = (r: ReportContent | null) => {
   if (!r?.answers?.length) return null;
   const ms = r.answers.reduce((n, a) => n + a.measures.answerMs, 0);
   const fillers = r.answers.reduce((n, a) => n + a.measures.fillerCount, 0);
-  return { fillersPerMinute: Math.round((fillers / Math.max(ms / 60_000, 1 / 60)) * 10) / 10, averageMs: Math.round(ms / r.answers.length), topFix: r.fixes[0]?.title ?? "" };
+  return { fillersPerMinute: Math.round((fillers / Math.max(ms / 60_000, 1 / 60)) * 10) / 10, averageMs: Math.round(ms / r.answers.length), topFix: r.fixes[0]?.title ?? "", stories: storiesIn(r.answers) };
 };
 
 export async function history(user: User) {

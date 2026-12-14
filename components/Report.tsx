@@ -1,5 +1,29 @@
-import type { AnsweredTurn, ReportContent } from "@/lib/report-types";
+import { storiesIn, type AnsweredTurn, type ReportContent } from "@/lib/report-types";
 import { Answer } from "./Answer";
+
+const RESULT = { yes: "You did it", partly: "Getting there", "not yet": "Not yet", "no chance": "Didn't come up" };
+
+/** How this interview went on the thing the last report said to work on. */
+export function SinceLast({ report }: { report: ReportContent }) {
+  const last = report.last;
+  if (!last) return null;
+  const now = storiesIn(report.answers);
+  return (
+    <section className="panel since" aria-labelledby="since">
+      <div className="row between">
+        <h2 id="since">Since last time</h2>
+        <span className={`verdict ${last.result === "yes" ? "strong" : last.result === "not yet" ? "needs" : ""}`}>{RESULT[last.result]}</span>
+      </div>
+      <p style={{ marginTop: 10 }}><b>You were working on:</b> {last.title}</p>
+      <p style={{ marginTop: 6 }}>{last.note}</p>
+      {now.of > 0 && last.stories.of > 0 && (
+        <p className="soft" style={{ marginTop: 10 }}>
+          Complete stories: <b>{now.complete} of {now.of}</b>, and {last.stories.complete} of {last.stories.of} last time.
+        </p>
+      )}
+    </section>
+  );
+}
 
 export function Fixes({ report }: { report: ReportContent }) {
   return (

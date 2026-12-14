@@ -170,6 +170,7 @@ details.qa p { padding: 0 0 16px; color: var(--soft); max-width: 62ch; }
 .answer.follow { margin-left: 28px; }
 .verdict { font-size: 0.89rem; font-weight: 600; border-radius: 99px; padding: 3px 12px; white-space: nowrap; background: var(--wash); }
 .verdict.strong { background: var(--mint); color: var(--green-deep); }
+.since .verdict:not(.strong, .needs) { background: var(--marker); }
 .verdict.needs { background: var(--flag-wash); color: var(--flag); }
 blockquote { margin: 0; font: italic 400 1.1rem/1.5 var(--serif); }
 .measures { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 18px 20px; }
@@ -214,6 +215,7 @@ details.more > summary { cursor: pointer; color: var(--green); font-weight: 600;
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 20px; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); padding: 18px 0; margin-top: 22px; }
 .tiles dt { color: var(--soft); font-size: 0.89rem; }
 .tiles dd { font-size: 1.7rem; font-weight: 650; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.tiles small { display: block; font-size: 0.89rem; font-weight: 400; letter-spacing: 0; color: var(--soft); }
 .filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; margin-top: 26px; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--wash); padding: 14px; border-radius: 8px; font-size: 0.82rem; max-height: 340px; overflow-y: auto; margin: 8px 0; }
 dialog { white-space: normal; text-align: left; border: 0; border-radius: 14px; padding: 26px; max-width: 460px; width: calc(100% - 32px); color: inherit; }
@@ -245,7 +247,7 @@ dialog::backdrop { background: rgb(10 30 25 / 0.5); }
   .list tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
   .list td { padding: 0; border: 0; }
   .list td[data-l]::before { content: attr(data-l) ": "; color: var(--soft); font-size: 0.89rem; }
-  .list td:first-child, .list td:last-child { grid-column: 1 / -1; text-align: left; }
+  .list td:first-child, .list td[data-l="Top fix"], .list td:last-child { grid-column: 1 / -1; text-align: left; }
   .list td:first-child { font-weight: 600; }
   .filters { grid-template-columns: 1fr; }
   .defs thead { display: none; }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Answers, Fixes } from "@/components/Report";
+import { Answers, Fixes, SinceLast } from "@/components/Report";
 import { Shell } from "@/components/Shell";
 import { currentUser } from "@/lib/auth";
 import { exampleReport, exampleTurns } from "@/lib/example";
@@ -20,6 +20,7 @@ export default async function Example() {
           <p style={{ fontSize: "1.15rem" }}>{exampleReport.summary}</p>
           <p><b>What worked:</b> {exampleReport.strength}</p>
         </div>
+        <SinceLast report={exampleReport} />
         <Fixes report={exampleReport} />
         <Answers turns={exampleTurns} report={exampleReport} audio={false} />
         <div className="row"><Link className="btn" href="/setup">Try it yourself</Link></div>

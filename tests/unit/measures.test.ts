@@ -67,7 +67,7 @@ test("the public sample is consistent with itself", () => {
     assert.ok(!a.rambling.flagged || a.rambling.range);
     for (const [from, to] of a.fillers) {
       const text = textOf(exampleTurns[i].words, [from, to]).toLowerCase().replace(/[,.]/g, "");
-      assert.ok(["um", "uh", "like", "you know", "kind of", "sort of", "basically"].includes(text), text);
+      assert.ok(["um", "uh", "so", "like", "you know", "kind of", "sort of", "basically"].includes(text), text);
     }
   });
   assert.ok(exampleReport.answers[2].measures.startFlagged);

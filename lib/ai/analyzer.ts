@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { findFillers, LIMITS, locate, measure, textOf, type Range, type Word } from "../measures";
-import type { AnsweredTurn, AnswerReport, ReportContent } from "../report-types";
+import type { AnsweredTurn, AnswerReport, LastTime, ReportContent } from "../report-types";
 import { callAI } from "./call";
 import { askModel, REPORT_MODEL } from "./openai";
 
-export const REPORT_VERSION = "report-2";
+export const REPORT_VERSION = "report-3";
 
 const SYSTEM = `You are an interview coach reviewing a recorded behavioral interview for a student or early-career candidate. Be specific, honest and kind. Judge only what was said: the transcript carries no tone of voice. Write to the candidate as "you", in plain short sentences. No jargon, no filler praise.
 
@@ -28,7 +28,7 @@ const answerSchema = z.object({
 });
 
 const fix = z.object({
-  title: z.string().describe("An instruction of at most 8 words"),
+  title: z.string().describe("An instruction of at most 8 words, worded so it makes sense for any story, not just this one"),
   why: z.string().describe("One or two sentences on what happened in that answer"),
   tryThis: z.string().describe("What to do or say instead, concrete enough to use next time. Never invent facts about the candidate; write [your number] where they must fill one in"),
   answer: z.number().int().describe("The answer number this points to"),
@@ -40,6 +40,13 @@ const overallSchema = z.object({
   first: fix,
   second: fix,
   third: fix,
+});
+
+const withLast = overallSchema.extend({
+  lastFix: z.object({
+    result: z.enum(["yes", "partly", "not yet", "no chance"]).describe("Whether they did what last time's advice asked"),
+    note: z.string().describe("One or two sentences saying where it shows, naming an answer number"),
+  }),
 });
 
 function context(words: Word[], [a, b]: Range) {
@@ -129,7 +136,7 @@ Review each answer above and return one entry per answer number.
 }
 
 /** Each question is reviewed in parallel with its follow-ups, then one call picks the three fixes. */
-export async function analyze(interviewId: string | undefined, role: string | null, turns: AnsweredTurn[]): Promise<ReportContent> {
+export async function analyze(interviewId: string | undefined, role: string | null, turns: AnsweredTurn[], last?: LastTime): Promise<ReportContent> {
   const numbered = turns.map((turn, i) => ({ turn, number: i + 1 }));
   const groups = new Map<number, typeof numbered>();
   for (const n of numbered) groups.set(n.turn.questionIndex, [...(groups.get(n.turn.questionIndex) ?? []), n]);
@@ -148,10 +155,18 @@ Measured: ${m.fillerCount} fillers (${m.fillersPerMinute} a minute${m.fillersFla
     })
     .join("\n\n")}
 
-Choose the three changes that would help this candidate most in their next interview, most important first. Make them different from each other, and tie each one to the answer that shows it best. If there were fewer than three answers, point more than one fix at the same answer. Use the measured numbers above when you mention a number; do not work out your own.`;
+Choose the three changes that would help this candidate most in their next interview, most important first. Make them different from each other, and tie each one to the answer that shows it best. If there were fewer than three answers, point more than one fix at the same answer. Use the measured numbers above when you mention a number; do not work out your own.${
+    last
+      ? `
+
+Last interview, the first thing to fix was "${last.title}" (${last.why}). That was a different interview with different answers. In lastFix, judge only whether the answers above follow that advice:
+- yes: they did it wherever it applied. partly: in some places but not others. not yet: the same problem is still here. no chance: nothing here called for it.
+- Be honest. If it is still the biggest problem, say so and choose it again.`
+      : ""
+  }`;
   const overall = await callAI(
     { interviewId, step: "report", promptVersion: REPORT_VERSION, model: REPORT_MODEL, input: { system: SYSTEM, prompt } },
-    (signal) => askModel({ model: REPORT_MODEL, system: SYSTEM, prompt, schema: overallSchema, effort: "low", maxTokens: 10_000, signal }),
+    (signal) => askModel({ model: REPORT_MODEL, system: SYSTEM, prompt, schema: last ? withLast : overallSchema, effort: "low", maxTokens: 10_000, signal }),
     { timeoutMs: 30_000 },
   );
   const clamp = (n: number) => Math.min(Math.max(1, n), turns.length);
@@ -160,5 +175,6 @@ Choose the three changes that would help this candidate most in their next inter
     strength: overall.strength,
     fixes: [overall.first, overall.second, overall.third].map((f) => ({ ...f, answer: clamp(f.answer) })),
     answers,
+    ...(last && "lastFix" in overall ? { last: { ...last, ...(overall as z.infer<typeof withLast>).lastFix } } : {}),
   };
 }
