@@ -224,12 +224,21 @@ export function InterviewRoom({ initial }: { initial: State }) {
     const gone = () => active() && navigator.sendBeacon(`${path}/abandon`);
     addEventListener("beforeunload", warn);
     addEventListener("pagehide", gone);
+    // Back would leave without a word. An extra history entry lets us ask first.
+    history.pushState(null, "", location.href);
+    const back = () => {
+      if (!active()) return void history.back();
+      history.pushState(null, "", location.href);
+      setConfirming(true);
+    };
+    addEventListener("popstate", back);
     let lock: WakeLockSentinel | undefined;
     navigator.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
     return () => {
       clearInterval(beat);
       removeEventListener("beforeunload", warn);
       removeEventListener("pagehide", gone);
+      removeEventListener("popstate", back);
       gone();
       hush();
       closeMic();

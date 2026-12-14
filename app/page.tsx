@@ -35,7 +35,7 @@ export default async function Home() {
             <Ribbon words={turn.words} audioMs={turn.audioMs} fillers={review.fillers} pauses={m.pauses} />
             <RibbonKey />
             <figcaption className="small soft">
-              From the sample report: one {Math.round(m.answerMs / 1000)}-second answer, drawn to scale. {m.fillerCount} filler words, {m.pauses.length} long pauses, and no clear result.
+              From the sample report: one {Math.floor(m.answerMs / 1000)}-second answer, drawn to scale. {m.fillerCount} filler words, {m.pauses.length} long pauses, and no clear result.
             </figcaption>
           </figure>
         </section>
@@ -58,11 +58,11 @@ export default async function Home() {
           <table className="defs">
             <thead><tr><th>Measure</th><th>What it is</th><th>Flagged when</th></tr></thead>
             <tbody>
-              <tr><th>Filler words</th><td>um, uh, basically, and like, you know, I mean, sort of and kind of when they add nothing</td><td>More than 5 a minute</td></tr>
-              <tr><th>Answer length</th><td>From your first word until you finish</td><td>Under 30 seconds or over 2 minutes</td></tr>
-              <tr><th>Rambling</th><td>Repeating a point, or never reaching a result</td><td>It happens, with a quote showing where</td></tr>
-              <tr><th>Time to start</th><td>From the end of the question to your first word</td><td>Over 10 seconds</td></tr>
-              <tr><th>Pauses and pace</th><td>Silences over 3 seconds, and words a minute</td><td>Never. Shown for information</td></tr>
+              <tr><th>Filler words</th><td>um, uh, basically, and like, you know, I mean, sort of and kind of when they add nothing</td><td data-l="Flagged when">More than 5 a minute</td></tr>
+              <tr><th>Answer length</th><td>From your first word until you finish</td><td data-l="Flagged when">Under 30 seconds or over 2 minutes</td></tr>
+              <tr><th>Rambling</th><td>Repeating a point, or never reaching a result</td><td data-l="Flagged when">It happens, with a quote showing where</td></tr>
+              <tr><th>Time to start</th><td>From the end of the question to your first word</td><td data-l="Flagged when">Over 10 seconds</td></tr>
+              <tr><th>Pauses and pace</th><td>Silences over 3 seconds, and words a minute</td><td data-l="Flagged when">Never. Shown for information</td></tr>
             </tbody>
           </table>
         </div>

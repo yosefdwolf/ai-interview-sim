@@ -3,16 +3,18 @@ import Link from "next/link";
 import { RefreshSoon } from "@/components/RefreshSoon";
 import { RemoveInterview } from "@/components/RemoveInterview";
 import { Shell } from "@/components/Shell";
+import { Unfinished } from "@/components/Unfinished";
 import { When } from "@/components/When";
 import { requireUser } from "@/lib/auth";
 import { clock, lengthName, STATUS } from "@/lib/format";
-import { history } from "@/lib/interviews";
+import { history, unfinished } from "@/lib/interviews";
 
 export const metadata: Metadata = { title: "History" };
 
 export default async function History() {
   const user = await requireUser("/history");
-  const rows = await history(user);
+  const rows = await history(user); // marks lost interviews first, so the next line sees them
+  const open = await unfinished(user);
   const scored = rows.filter((r) => r.stats);
   const [latest, first] = [scored[0]?.stats, scored.at(-1)?.stats];
   return (
@@ -23,6 +25,7 @@ export default async function History() {
           <h1>History</h1>
           <Link className="btn" href="/setup">New interview</Link>
         </div>
+        <Unfinished interview={open} />
         {rows.length === 0 ? (
           <div className="panel stack" style={{ marginTop: 24 }}>
             <h2>Nothing here yet</h2>
@@ -45,7 +48,7 @@ export default async function History() {
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td><When iso={r.startedAt} /></td>
-                    <td>{r.role ?? <span className="soft">No role given</span>}</td>
+                    <td className="wordy">{r.role ?? <span className="soft">No role given</span>}</td>
                     <td>{lengthName(r.length)}</td>
                     <td>{STATUS[r.status]}</td>
                     <td className="num" data-l="Fillers a minute">{r.stats?.fillersPerMinute ?? "–"}</td>

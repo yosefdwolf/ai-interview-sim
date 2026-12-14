@@ -33,6 +33,7 @@ export function Shell({ user, children }: { user: User | null; children: React.R
         <div className="wrap row between">
           <span>For practice. It doesn&rsquo;t replace a real interviewer.</span>
           <span className="row">
+            <Link href="/example">Sample report</Link>
             <Link href="/guide">Guide</Link>
             <Link href="/privacy">Privacy</Link>
           </span>

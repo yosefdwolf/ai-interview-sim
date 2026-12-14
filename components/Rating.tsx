@@ -1,10 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { call } from "@/lib/client/api";
 
 export function Rating({ id, initial }: { id: string; initial: { score: number; comment: string } | null }) {
   const [score, setScore] = useState(initial?.score ?? 0);
   const [comment, setComment] = useState(initial?.comment ?? "");
+  const typed = useRef(comment);
   const [state, setState] = useState<"idle" | "saving" | "saved">(initial ? "saved" : "idle");
   const [error, setError] = useState("");
 
@@ -14,7 +15,8 @@ export function Rating({ id, initial }: { id: string; initial: { score: number; 
     setError("");
     try {
       await call(`/api/interviews/${id}/rating`, { json: { score: s, comment } });
-      setState("saved");
+      // Anything typed while this was saving still needs saving.
+      setState(typed.current === comment ? "saved" : "idle");
     } catch (e) {
       setError((e as Error).message);
       setState("idle");
@@ -30,7 +32,7 @@ export function Rating({ id, initial }: { id: string; initial: { score: number; 
       {score > 0 && (
         <div className="field stack" style={{ "--gap": "10px" } as React.CSSProperties}>
           <label htmlFor="comment">Anything to add? <span className="soft" style={{ fontWeight: 400 }}>(optional)</span></label>
-          <textarea id="comment" rows={3} maxLength={1000} value={comment} onChange={(e) => (setComment(e.target.value), setState("idle"))} />
+          <textarea id="comment" rows={3} maxLength={1000} value={comment} onChange={(e) => (setComment((typed.current = e.target.value)), setState("idle"))} />
           <button className="btn quiet slim" onClick={() => void save(score)} disabled={state !== "idle"}>Save comment</button>
         </div>
       )}

@@ -427,6 +427,19 @@ export async function history(user: User) {
   }));
 }
 
+/** The interview this person could still go back to, if there is one. */
+export async function unfinished(user: User) {
+  const [i] = await query(
+    `select i.id, i.target_role from interviews i
+     where i.user_id = $1 and i.deleted_at is null
+       and (i.status = 'in_progress' or (i.end_reason = 'connection_lost' and i.report_status = 'none' and i.ended_at > now() - interval '${RESUME_WITHIN}'))
+       and exists (select 1 from turns t where t.interview_id = i.id and t.answered_at is null)
+     order by i.started_at desc limit 1`,
+    [user.id],
+  );
+  return i ? { id: i.id as string, role: i.target_role as string | null } : null;
+}
+
 export async function teamSummary() {
   const [r] = await query(`
     select count(*)::int as started,

@@ -30,7 +30,7 @@ export function TeamTable({ rows }: { rows: Awaited<ReturnType<typeof teamList>>
             <tr key={r.id}>
               <td>{r.name}<br /><span className="small soft" style={{ fontWeight: 400 }}>{r.email}</span></td>
               <td><When iso={r.startedAt} /></td>
-              <td>{r.role ?? <span className="soft">None</span>}, {lengthName(r.length).toLowerCase()}</td>
+              <td className="wordy">{r.role ?? <span className="soft">None</span>}, {lengthName(r.length).toLowerCase()}</td>
               <td>
                 {STATUS[r.status]}{r.deleted && <b>, deleted by user</b>}
                 {r.status === "failed" && <><br /><span className="small soft">{r.endReason}</span></>}

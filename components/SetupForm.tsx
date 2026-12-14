@@ -138,7 +138,9 @@ export function SetupForm({ allowance }: { allowance: Allowance }) {
             {starting ? "Writing your questions…" : "Start interview"}
           </button>
           <p className="small soft" role="status">
-            {capped ? (
+            {!allowance.unlimited && allowance.left === 0 ? (
+              "No interviews left today."
+            ) : capped ? (
               <><b>You&rsquo;ve used all 3 interviews for today.</b> You can start again <When iso={allowance.resetsAt} style="reset" />.</>
             ) : starting ? (
               "This takes a few seconds. The interviewer will speak first."

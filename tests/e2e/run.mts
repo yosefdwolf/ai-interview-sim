@@ -351,6 +351,46 @@ try {
     assert.equal((await db.query("select count(*)::int as n from turns where interview_id = $1 and answered_at is not null", [id])).rows[0].n, 2);
   });
 
+  await check("Back asks before leaving, and Setup offers the way back", async () => {
+    const { page } = await person("rae@test.dev", { phone: true });
+    const id = await begin(page);
+    await yourTurn(page);
+    await page.evaluate(() => history.back());
+    await page.getByText("End the interview?").waitFor();
+    await page.getByRole("button", { name: "Keep going" }).click();
+    await answer(page);
+    await page.getByText("You mentioned Marguerite").waitFor();
+    assert.ok(page.url().endsWith(`/interview/${id}`), "still in the interview");
+    page.on("dialog", (d) => void d.accept());
+    for (const p of ["/setup", "/history"]) {
+      await page.goto(p);
+      await page.getByText("You have an unfinished interview").waitFor();
+      await noSideScroll(page);
+    }
+    await shot(page, "unfinished");
+    await page.getByRole("link", { name: "Continue it" }).click();
+    await page.getByRole("button", { name: "Continue the interview" }).click();
+    await page.getByText("You mentioned Marguerite").waitFor();
+  });
+
+  await check("a comment typed while the score saves is kept", async () => {
+    const { page } = await person("quinn@test.dev");
+    await begin(page);
+    await yourTurn(page);
+    await page.waitForTimeout(1200);
+    await page.getByRole("button", { name: "End interview" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "End interview" }).click();
+    await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
+    await page.route("**/rating", async (x) => (await new Promise((ok) => setTimeout(ok, 1500)), x.continue()));
+    await page.getByRole("button", { name: "4", exact: true }).click();
+    await page.getByLabel("Anything to add?").fill("Very helpful");
+    await page.waitForTimeout(2200);
+    await page.getByRole("button", { name: "Save comment" }).click();
+    await page.getByText("Saved. Thank you.").waitFor();
+    await page.reload();
+    assert.equal(await page.getByLabel("Anything to add?").inputValue(), "Very helpful");
+  });
+
   await check("a silent connection loss is noticed by the server", async () => {
     const { page, id } = await person("lee@test.dev");
     await db.query("insert into interviews (id, user_id, length, last_seen_at) values ($1, $2, 3, now() - interval '3 minutes')", [randomUUID(), id]);
@@ -416,6 +456,9 @@ try {
     await page.goto("/history");
     await noSideScroll(page);
     await shot(page, "phone-history");
+    await db.query("update interviews set target_role = $1 where target_role = 'Nurse'", ["W".repeat(80)]);
+    await page.reload();
+    await noSideScroll(page);
     const t = await person("prof@test.dev", { phone: true });
     await t.page.goto("/team");
     await noSideScroll(t.page);

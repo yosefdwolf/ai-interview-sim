@@ -17,7 +17,7 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 80px; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.55 var(--sans); min-height: 100dvh; display: flex; flex-direction: column; }
+body { overflow-wrap: break-word; margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.55 var(--sans); min-height: 100dvh; display: flex; flex-direction: column; }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
 h1, h2, h3 { line-height: 1.15; letter-spacing: -0.02em; font-weight: 650; text-wrap: balance; }
 h1 { font-size: clamp(1.85rem, 4.5vw, 2.5rem); }
@@ -32,6 +32,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .skip:focus { left: 12px; top: 12px; background: var(--paper); padding: 8px 14px; z-index: 10; }
 
 .wrap { width: 100%; max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+.wordy { overflow-wrap: anywhere; min-width: 0; }
 .narrow { max-width: 680px; }
 main { flex: 1; padding: 36px 0 72px; }
 .stack > * + * { margin-top: var(--gap, 16px); }
@@ -222,6 +223,7 @@ dialog::backdrop { background: rgb(10 30 25 / 0.5); }
   .defs thead { display: none; }
   .defs tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .defs th, .defs td { display: block; border: 0; padding: 0; }
+  .defs td[data-l]::before { content: attr(data-l) ": "; color: var(--soft); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation-duration: 2.5s !important; transition: none !important; }
