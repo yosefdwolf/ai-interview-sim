@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, call } from "@/lib/client/api";
 import { closeMic, level, micLive, micName, openMic, supported, testSound, VOICE_LEVEL, type MicProblem } from "@/lib/client/audio";
 import type { Allowance } from "@/lib/interviews";
@@ -14,6 +14,7 @@ export function SetupForm({ allowance }: { allowance: Allowance }) {
   const router = useRouter();
   const [role, setRole] = useState("");
   const [length, setLength] = useState<3 | 5>(3);
+  const micStatus = useRef<HTMLParagraphElement>(null);
   const [mic, setMic] = useState<"off" | "opening" | "on">("off");
   const [problem, setProblem] = useState<MicProblem | null>(null);
   const [heard, setHeard] = useState(false);
@@ -37,6 +38,7 @@ export function SetupForm({ allowance }: { allowance: Allowance }) {
 
   useEffect(() => {
     if (mic !== "on") return;
+    micStatus.current?.focus({ preventScroll: true }); // the button that had focus is gone
     let loud = 0;
     const t = setInterval(() => {
       if (!micLive()) {
@@ -107,12 +109,12 @@ export function SetupForm({ allowance }: { allowance: Allowance }) {
             {mic === "on" ? (
               <>
                 <Meter on />
-                <p role="status">{heard ? <b>We can hear you.</b> : "Say a few words, such as your name and today's date."}</p>
+                <p role="status" ref={micStatus} tabIndex={-1}>{heard ? <b>We can hear you.</b> : "Say a few words, such as your name and today's date."}</p>
                 <p className="small soft">Using: {micName()}</p>
               </>
             ) : (
               problem !== "unsupported" && (
-                <button type="button" className="btn quiet slim" onClick={turnOn} disabled={mic === "opening"}>
+                <button type="button" className="btn slim" onClick={turnOn} disabled={mic === "opening"}>
                   {mic === "opening" ? "Choose Allow when your browser asks" : problem ? "Try again" : "Turn on microphone"}
                 </button>
               )

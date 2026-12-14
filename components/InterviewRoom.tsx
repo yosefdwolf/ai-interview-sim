@@ -25,6 +25,8 @@ export function InterviewRoom({ initial }: { initial: State }) {
   const router = useRouter();
   const [turn, setTurn] = useState<OpenTurn>(initial.turn!);
   const [answered, setAnswered] = useState(initial.answered);
+  const question = useRef<HTMLParagraphElement>(null);
+  const [armed, setArmed] = useState(false);
   const [phase, setPhaseState] = useState<Phase>("gate");
   const [notice, setNotice] = useState("");
   const [problem, setProblem] = useState<MicProblem | null>(null);
@@ -78,6 +80,9 @@ export function InterviewRoom({ initial }: { initial: State }) {
     setSpokenMs(0);
     setQuiet(false);
     setPhase("listening");
+    setArmed(false); // a late click on Skip must not land on Done answering
+    setTimeout(() => setArmed(true), 600);
+    if (document.activeElement === document.body) question.current?.focus({ preventScroll: true });
     take.current = record();
     void captions(
       initial.id,
@@ -314,11 +319,11 @@ export function InterviewRoom({ initial }: { initial: State }) {
               </div>
             ) : (
               <>
-                <p className="ask" aria-live="polite">{turn.text}</p>
+                <p className="ask" aria-live="polite" ref={question} tabIndex={-1}>{turn.text}</p>
                 {voiceDown && phase !== "sending" && <p className="notice warn">The interviewer&rsquo;s voice isn&rsquo;t available right now. Read the question above and answer out loud.</p>}
                 {notice && <p className="notice bad" role="alert">{notice}</p>}
 
-                <div className="stage stack" style={{ "--gap": "12px" } as React.CSSProperties}>
+                <div className={`stage stack ${phase === "listening" ? "on" : ""}`} style={{ "--gap": "12px" } as React.CSSProperties}>
                   <div className="row between" style={{ flexWrap: "nowrap" }}>
                     <div style={{ flex: 1, maxWidth: 220 }}><Meter on={phase === "listening"} /></div>
                     <span className="time">{phase === "listening" || phase === "sending" ? clock(spokenMs) : "0:00"} <span className="soft small">of 3:00</span></span>
@@ -340,11 +345,11 @@ export function InterviewRoom({ initial }: { initial: State }) {
 
                 <div className="actions">
                   {phase === "speaking" ? (
-                    <button className="btn main" onClick={() => playing.current?.stop()}>Skip to my answer</button>
+                    <button className="btn quiet main" onClick={() => playing.current?.stop()}>Skip to my answer</button>
                   ) : phase === "unsent" ? (
                     <button className="btn main" onClick={() => void send()}>Send my answer again</button>
                   ) : (
-                    <button className="btn main" onClick={() => void done(false)} disabled={phase !== "listening"}>Done answering</button>
+                    <button className="btn main" onClick={() => void done(false)} disabled={phase !== "listening" || !armed}>Done answering</button>
                   )}
                   {phase === "listening" && !spokenMs && <button className="btn quiet" onClick={() => void ask(turn)}>Repeat question</button>}
                   <button className="btn quiet" onClick={() => setConfirming(true)} disabled={phase === "sending" || phase === "leaving"}>End interview</button>

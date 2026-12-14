@@ -134,7 +134,7 @@ export function Answer({ turn, number, review, audio }: { turn: AnsweredTurn; nu
         <RibbonKey rambling={!!review?.rambling.range} />
       </div>
 
-      <details className="more">
+      <details className="more" open={number === 1}>
         <summary>Transcript</summary>
         <p className="script" onClick={(e) => {
           const i = (e.target as HTMLElement).closest<HTMLElement>("[data-w]")?.dataset.w;

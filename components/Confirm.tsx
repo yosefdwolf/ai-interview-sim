@@ -3,8 +3,12 @@ import { useEffect, useRef } from "react";
 
 export function Confirm(p: { open: boolean; title: string; children: React.ReactNode; yes: string; no: string; danger?: boolean; busy?: boolean; onYes(): void; onNo(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const safe = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (p.open) ref.current?.showModal();
+    if (p.open) {
+      ref.current?.showModal();
+      safe.current?.focus(); // so pressing Enter twice never ends or deletes anything
+    }
     else ref.current?.close();
   }, [p.open]);
   return (
@@ -16,7 +20,7 @@ export function Confirm(p: { open: boolean; title: string; children: React.React
           <button className={`btn ${p.danger ? "danger" : ""}`} onClick={p.onYes} disabled={p.busy}>
             {p.yes}
           </button>
-          <button className="btn quiet" onClick={p.onNo} disabled={p.busy}>
+          <button ref={safe} className="btn quiet" onClick={p.onNo} disabled={p.busy}>
             {p.no}
           </button>
         </div>

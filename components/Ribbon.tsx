@@ -16,7 +16,7 @@ export function Ribbon(p: {
   const first = p.words[0]?.s ?? 0;
   const marks = (
     <>
-      {first >= 3 && <i className="p" style={pos(0, first)} />}
+      {first > 10 && <i className="p" style={pos(0, first)} />}
       {p.pauses.map(([s, e]) => <i key={s} className="p" style={pos(s, e)} />)}
       {p.words.map((w, i) => <i key={i} className={filler.has(i) ? "f" : undefined} style={pos(w.s, w.e)} />)}
       {p.rambling && <i className="r" style={pos(p.words[p.rambling[0]].s, p.words[p.rambling[1]].e)} />}

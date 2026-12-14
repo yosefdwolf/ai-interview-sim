@@ -163,7 +163,6 @@ try {
     assert.match(await first.locator("dl").innerText(), /Answer length[\s\S]*Rambling[\s\S]*Time to start/);
     assert.equal(await page.getByText("words nobody ever said here").count(), 0, "a made-up quote is replaced");
     assert.ok((await page.locator(".fixes a").last().innerText()).includes("answer 7"), "a fix cannot point past the last answer");
-    await first.getByText("Transcript", { exact: true }).click();
     assert.match(await first.locator(".script").innerText(), /\[15 sec pause\]/);
     await first.getByRole("button", { name: "Play recording" }).click();
     await first.getByRole("button", { name: "Pause" }).waitFor();
