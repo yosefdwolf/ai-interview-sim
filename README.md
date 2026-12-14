@@ -1,57 +1,60 @@
 # AI Interview Simulator
 
-Practice a behavioral interview out loud. An AI interviewer asks questions, waits while you think, and follows up on what you said. Then you get a report: the top 3 things to fix, a note and a quote for every answer, and your filler words, length, rambling, pauses and time to start.
+**[interview.graydates.com](https://interview.graydates.com)** · [sample report, no sign-in](https://interview.graydates.com/example) · [user guide](https://interview.graydates.com/guide)
 
-Built for MCON 368 from the shared v1 spec.
+Most people never hear their own interview answers. This site interviews you out loud, then hands each answer back marked up: every "um", every long silence, where you rambled, and what was missing.
 
-- [SETUP.md](SETUP.md): accounts, keys and deployment
-- [SPEC-ISSUES.md](SPEC-ISSUES.md): what is wrong with the spec, and what we did about it
-- The site's own `/guide` page explains it to users, and `/example` shows a sample report
+Made for MCON 368. The class spec has problems, and [SPEC-ISSUES.md](SPEC-ISSUES.md) lists 41 of them with what we did about each.
 
-## Look around with no keys
+## Try it on your computer
+
+You don't need any keys. The demo uses a scripted AI that ignores what you say.
 
 ```bash
 npm install
 npm run demo
 ```
 
-Open `http://localhost:3000/auth/dev?email=team@demo.local`. In the demo the AI is scripted and ignores what you say.
+Then open `http://localhost:3000/auth/dev?email=team@demo.local`, which signs you in as a team member.
 
-## Beyond the spec
+To run the real thing, with your own keys or your own copy online, follow [SETUP.md](SETUP.md).
 
-- A timeline of every answer, drawn to scale: words, silences and fillers. Click it, or any word of the transcript, to hear that moment.
-- Pauses, pace, and a check for situation, task, action and result.
-- Works on phones, and in any browser that can record audio.
-- Dropped interviews can be continued for 30 minutes. A failed upload keeps the recording and lets you send it again.
-- Speaker test, repeat question, printable report, sample report, and progress across interviews.
+## What happens to one answer
 
-## How it works
+1. **You talk.** The browser records, and streams a copy to Deepgram for the live captions.
+2. **You click Done answering.** Two things start at once: the recording is saved and transcribed again, carefully, while OpenAI writes the follow-up from the captions. That overlap is why the next question comes quickly.
+3. **The interview ends.** OpenAI reviews each question with its follow-ups, all at the same time. A last call reads those reviews and picks the three fixes.
+4. **The server checks the work.** A quote that isn't in your transcript is never shown.
 
-| Part | Choice | Why |
-|---|---|---|
-| Site and API | Next.js on Railway | One project runs the site, database and disk |
-| Database, recordings | Railway Postgres and a private disk | Nothing has a public address |
-| Sign-in | Google, handled on our server | Roles come from a list of emails, checked on every request |
-| Speech | Deepgram Nova-2 and Aura-2 | Keeps every "um" (the newer Nova-3 often drops them), and times every word |
-| Questions, follow-ups, report | OpenAI (GPT-6.2 Sol) | Set the model with an environment variable |
+## What the AI is not trusted with
 
-**One turn.** The browser records the answer and streams a copy for live captions. On Done answering, the server saves the recording and transcribes it, and starts on the follow-up from the captions at the same time. The saved transcript always comes from the recording.
+- **Counting and timing.** [lib/measures.ts](lib/measures.ts) works these out from the time of each word. The AI only judges whether a "like" or "you know" was filler.
+- **Who can see what.** [lib/interviews.ts](lib/interviews.ts) holds the one ownership check every read goes through. Someone else's interview looks the same as one that doesn't exist.
+- **Failing quietly.** [lib/ai/call.ts](lib/ai/call.ts) wraps every AI call: it logs the cost and time, retries once, then reports the failure.
 
-**The report.** Each question and its follow-ups are reviewed in parallel, then one more call picks the three fixes. Counts and times are calculated from word timestamps in [lib/measures.ts](lib/measures.ts), not by the AI. The AI only decides whether words like "like" are fillers. Every quote is checked against the transcript.
+## What we added to the spec
 
-**Failures.** Every AI call goes through [lib/ai/call.ts](lib/ai/call.ts), which logs it, retries once, then gives up. Only the server can mark an interview failed.
+- A clickable timeline of each answer, and a transcript where any word plays from that moment
+- Pauses, speaking pace, and a check for situation, task, action and result
+- Phones, not only laptops
+- Thirty minutes to pick up an interview after the page closes or the connection drops
+- A way to erase your recordings for good
+- Progress across interviews, and reports you can print
 
-**Access.** Every read goes through one ownership check in [lib/interviews.ts](lib/interviews.ts). Someone else's interview looks the same as one that doesn't exist.
+## Finding your way around the code
 
-## Try a new report prompt on old interviews
-
-Export from Team view, edit [lib/ai/analyzer.ts](lib/ai/analyzer.ts), raise `REPORT_VERSION`, then:
-
-```bash
-OPENAI_API_KEY=... npm run reanalyze -- export-interviews-2026-12-16.json --limit 5
+```
+app/          pages, and the API under app/api
+components/   InterviewRoom.tsx runs the live interview, Report.tsx draws the report
+lib/          database, sign-in, measurements
+lib/ai/       prompts and every call to OpenAI and Deepgram
+scripts/      the setup command, and rerunning reports on old interviews
+tests/        unit tests, and full interviews in a real browser
 ```
 
-## Tests
+It's a Next.js app with a Postgres database and a private disk for recordings, all on Railway. Answers are transcribed with Deepgram's Nova-2 instead of the newer Nova-3, because Nova-3 dropped most of the "ums" when we compared them.
+
+## Checking a change
 
 ```bash
 npm test
@@ -61,4 +64,10 @@ npm test
 npm run test:e2e
 ```
 
-The second drives the production build in Chrome with a fake microphone and stand-ins for the AI services, and covers the spec's acceptance checks. It needs macOS, Chrome and Postgres. It can't judge the real AI's speed, voice or writing; the last step of SETUP.md covers that.
+The second one needs macOS, Chrome and Postgres. It holds whole interviews with a fake microphone and stand-in AI services, and covers the spec's acceptance checks. It can't tell you whether the real AI is any good, so finish with an interview of your own.
+
+To try a new report prompt on old interviews, export them from Team view, edit [lib/ai/analyzer.ts](lib/ai/analyzer.ts), raise `REPORT_VERSION`, and run:
+
+```bash
+OPENAI_API_KEY=... npm run reanalyze -- export.json --limit 5
+```
