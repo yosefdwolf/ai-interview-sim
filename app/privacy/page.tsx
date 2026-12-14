@@ -26,7 +26,7 @@ export default async function Privacy() {
         <ul>
           <li><b>Deepgram</b> turns your speech into text and gives the interviewer its voice. We send every request with its model-training opt-out switched on.</li>
           <li><b>Anthropic</b> writes the questions, follow-ups and report from the text of your answers. It doesn&rsquo;t receive your recordings.</li>
-          <li><b>Supabase</b> stores the database and recordings, and <b>Vercel</b> hosts the site.</li>
+          <li><b>Railway</b> hosts the site, its database and the recordings.</li>
           <li><b>Google</b> handles sign-in.</li>
         </ul>
         <p>Nothing is sold, and there are no ads or trackers. The only cookies are the ones that sign you in and keep you signed in.</p>

@@ -21,7 +21,6 @@ const here = `http://localhost:${FAKES}`;
 const env = {
   ...process.env, NODE_ENV: "development", DATABASE_URL: "", PGLITE_DIR: ".data/demo", TEAM_EMAILS: "team@demo.local",
   DEEPGRAM_API_KEY: "test-deepgram", DEEPGRAM_BASE_URL: here, ANTHROPIC_API_KEY: "test-anthropic", ANTHROPIC_BASE_URL: here,
-  SUPABASE_URL: "", SUPABASE_SERVICE_KEY: "",
 } as NodeJS.ProcessEnv;
 const site = spawn("node", ["node_modules/next/dist/bin/next", "dev", "-p", PORT], { env, stdio: "inherit" });
 const stop = () => (site.kill(), process.exit(0));

@@ -10,14 +10,15 @@ interface Driver {
 
 async function postgres(url: string): Promise<Driver> {
   const { Pool } = await import("pg");
-  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
+  // Railway's private network is already encrypted, and this computer needs no encryption.
+  const direct = /@(localhost|127\.0\.0\.1|[\w.-]+\.railway\.internal)[:/]/.test(url);
   const pool = new Pool({
     connectionString: url.replace(/[?&]sslmode=[^&]*/, ""),
     max: 5,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 20_000,
-    // Hosted poolers present a private CA. Traffic is encrypted either way.
-    ssl: local ? undefined : { rejectUnauthorized: false },
+    // Hosted databases often present a private certificate. Traffic is encrypted either way.
+    ssl: direct ? undefined : { rejectUnauthorized: false },
   });
   pool.on("error", (e) => console.error("database pool:", e.message));
   return {

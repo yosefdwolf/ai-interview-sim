@@ -29,8 +29,8 @@ Open `http://localhost:3000/auth/dev?email=team@demo.local`. In the demo the AI 
 
 | Part | Choice | Why |
 |---|---|---|
-| Site and API | Next.js on Vercel | One project to deploy |
-| Database, recordings | Supabase Postgres and a private bucket | Both on the free plan |
+| Site and API | Next.js on Railway | One project runs the site, database and disk |
+| Database, recordings | Railway Postgres and a private disk | Nothing has a public address |
 | Sign-in | Google, handled on our server | Roles come from a list of emails, checked on every request |
 | Speech | Deepgram Nova-3 and Aura-2 | Keeps "um" and "uh" in transcripts, and times every word |
 | Questions, follow-ups, report | Claude, through the Anthropic API | Set the model with an environment variable |

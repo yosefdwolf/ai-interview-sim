@@ -14,7 +14,6 @@ import { isUuid, Problem } from "@/lib/http";
 import { interviewDetail, interviewState } from "@/lib/interviews";
 
 export const metadata: Metadata = { title: "Feedback report" };
-export const maxDuration = 30;
 
 const STEP: Record<string, string> = { question: "Questions", followup: "Follow-up", transcription: "Transcription", speech: "Speech", report: "Report" };
 

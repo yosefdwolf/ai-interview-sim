@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage } from "node:http";
 import { WebSocketServer } from "ws";
 
-/** Local stand-ins for Deepgram, Anthropic and Supabase Storage. They check requests the way the real ones do. */
+/** Local stand-ins for Deepgram and Anthropic. They check requests the way the real ones do. */
 export const control = {
   /** What the next recordings "say". The default is used when the queue is empty. */
   answers: [] as string[],
@@ -9,7 +9,6 @@ export const control = {
   fail: {} as Record<string, number>,
   delayMs: {} as Record<string, number>,
   seen: [] as { step: string; body: any }[],
-  files: new Map<string, { type: string; data: Buffer }>(),
   captionsUp: true,
 };
 export const DEFAULT = "So last year I um worked with Marguerite on a library app and we had 37 bugs to fix before the launch. I wrote a script that sorted them by risk. In the end we fixed them all and launched on time.";
@@ -93,26 +92,6 @@ export function startFakes(port: number, voice: Buffer) {
       if (!(await gate("listen", { bytes: body.length, type: req.headers["content-type"] }))) return;
       const w = words(control.answers.shift() ?? DEFAULT);
       return json(200, { metadata: { duration: (w.at(-1)?.end ?? 2) + 0.8 }, results: { channels: [{ alternatives: [{ transcript: "", words: w }] }] } });
-    }
-    if (url.pathname.startsWith("/storage/v1/")) {
-      if (req.headers.apikey !== "test-supabase") return json(401, {});
-      if (url.pathname === "/storage/v1/bucket") {
-        const b = JSON.parse(body.toString());
-        if (b.public !== false) return json(400, { message: "bucket must be private" });
-        control.files.set("bucket", { type: "", data: body });
-        return json(200, {});
-      }
-      const key = url.pathname.replace(/^\/storage\/v1\/object\/(authenticated\/)?/, "");
-      if (req.method === "POST") {
-        if (!control.files.has("bucket")) return json(404, { message: "Bucket not found" });
-        if (!(await gate("store"))) return;
-        control.files.set(key, { type: req.headers["content-type"]!, data: body });
-        return json(200, {});
-      }
-      const f = control.files.get(key);
-      if (!f) return json(404, {});
-      res.writeHead(200, { "content-type": f.type });
-      return res.end(f.data);
     }
     json(404, {});
   });

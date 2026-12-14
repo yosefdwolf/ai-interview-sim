@@ -204,7 +204,7 @@ export async function submitAnswer(
         (signal) => transcribe(p.audio, p.mime, !!live, signal),
         { timeoutMs: 15_000 },
       ),
-      putAudio(path, p.audio, p.mime).catch(() => putAudio(path, p.audio, p.mime)),
+      putAudio(path, p.audio).catch(() => putAudio(path, p.audio)),
     ]);
   } catch (e) {
     console.error("saving an answer failed:", e);

@@ -28,7 +28,7 @@ const env = {
   SESSION_SECRET: SECRET, TEAM_EMAILS: "team@test.dev", INSTRUCTOR_EMAILS: "prof@test.dev",
   DEEPGRAM_API_KEY: "test-deepgram", DEEPGRAM_BASE_URL: `http://localhost:${FAKES}`,
   ANTHROPIC_API_KEY: "test-anthropic", ANTHROPIC_BASE_URL: `http://localhost:${FAKES}`,
-  SUPABASE_URL: `http://localhost:${FAKES}`, SUPABASE_SERVICE_KEY: "test-supabase",
+  AUDIO_DIR: `${tmp}/disk`, GOOGLE_CLIENT_ID: "test-google", GOOGLE_CLIENT_SECRET: "test-google-secret",
 } as NodeJS.ProcessEnv;
 
 const sound = (text: string, name: string) => {
@@ -273,7 +273,7 @@ try {
     await begin(page);
     await yourTurn(page);
     const all = (await Promise.all(bodies)).join("\n");
-    for (const k of ["test-deepgram", "test-anthropic", "test-supabase", SECRET]) assert.ok(!all.includes(k), `${k} reached the browser`);
+    for (const k of ["test-deepgram", "test-anthropic", "test-google-secret", SECRET]) assert.ok(!all.includes(k), `${k} reached the browser`);
   });
 
   await check("an empty answer is asked for again", async () => {
@@ -389,6 +389,12 @@ try {
     await page.getByText("Saved. Thank you.").waitFor();
     await page.reload();
     assert.equal(await page.getByLabel("Anything to add?").inputValue(), "Very helpful");
+  });
+
+  await check("the health check passes and gives nothing away", async () => {
+    const r = await fetch(`${SITE}/api/health`);
+    assert.equal(r.status, 200, serverLog.slice(-400));
+    assert.equal(await r.text(), '{"ok":true}');
   });
 
   await check("a silent connection loss is noticed by the server", async () => {

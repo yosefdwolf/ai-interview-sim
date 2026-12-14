@@ -1,8 +1,7 @@
 import { api, isUuid, Problem } from "@/lib/http";
 import { submitAnswer } from "@/lib/interviews";
 
-export const maxDuration = 90;
-const MAX_BYTES = 4_300_000; // Vercel refuses request bodies over 4.5 MB
+const MAX_BYTES = 10_000_000; // several times what six minutes of speech needs
 
 export const POST = api(async (req, user, { id }) => {
   const form = await req.formData().catch(() => null);

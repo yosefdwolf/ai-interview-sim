@@ -1,52 +1,26 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-const bucket = () => process.env.AUDIO_BUCKET || "answers";
-
-function remote() {
-  const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
-  const key = process.env.SUPABASE_SERVICE_KEY;
-  if (url && key) return { base: `${url}/storage/v1`, headers: { apikey: key, authorization: `Bearer ${key}` } };
-  if (process.env.NODE_ENV === "production") throw new Error("SUPABASE_URL and SUPABASE_SERVICE_KEY are not set");
-  return null;
+/** Recordings are private files on a disk that outlives deploys. Railway sets the path when a volume is attached. */
+function folder() {
+  const set = process.env.AUDIO_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH;
+  if (set) return path.join(/* turbopackIgnore: true */ set, "recordings");
+  // Without a volume, every deploy would silently erase the recordings. Better to refuse.
+  if (process.env.NODE_ENV === "production") throw new Error("No disk for recordings: attach a Railway volume, or set AUDIO_DIR");
+  return path.join(/* turbopackIgnore: true */ process.cwd(), ".data/audio");
 }
 
-const localPath = (key: string) => path.join(/* turbopackIgnore: true */ process.cwd(), ".data/audio", key);
-
-export async function putAudio(key: string, data: Buffer, mime: string) {
-  const r = remote();
-  if (!r) {
-    await mkdir(path.dirname(localPath(key)), { recursive: true });
-    return writeFile(localPath(key), data);
-  }
-  const send = () =>
-    fetch(`${r.base}/object/${bucket()}/${key}`, {
-      method: "POST",
-      headers: { ...r.headers, "content-type": mime, "x-upsert": "true" },
-      body: new Uint8Array(data),
-      signal: AbortSignal.timeout(15_000),
-    });
-  let res = await send();
-  if (!res.ok) {
-    // First upload on a new project: create the bucket, private, then try again.
-    await fetch(`${r.base}/bucket`, {
-      method: "POST",
-      headers: { ...r.headers, "content-type": "application/json" },
-      body: JSON.stringify({ id: bucket(), name: bucket(), public: false }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    res = await send();
-  }
-  if (!res.ok) throw new Error(`Audio storage returned ${res.status}: ${(await res.text()).slice(0, 200)}`);
+export async function putAudio(key: string, data: Buffer) {
+  const file = path.join(/* turbopackIgnore: true */ folder(), key);
+  await mkdir(path.dirname(file), { recursive: true });
+  // Rename is all or nothing, so a crash mid-write can't leave half a recording.
+  await writeFile(`${file}.part`, data);
+  await rename(`${file}.part`, file);
 }
 
 export async function getAudio(key: string): Promise<Buffer | null> {
-  const r = remote();
-  if (!r) return readFile(localPath(key)).catch(() => null);
-  const res = await fetch(`${r.base}/object/authenticated/${bucket()}/${key}`, {
-    headers: r.headers,
-    cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
+  return readFile(path.join(/* turbopackIgnore: true */ folder(), key)).catch((e) => {
+    if (e.code === "ENOENT") return null;
+    throw e;
   });
-  return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
 }

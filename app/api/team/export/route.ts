@@ -1,7 +1,6 @@
 import { query } from "@/lib/db";
 import { api } from "@/lib/http";
 
-export const maxDuration = 120;
 
 /** Streams one interview at a time, so the file can outgrow memory and the platform's response limit. */
 export const GET = api(

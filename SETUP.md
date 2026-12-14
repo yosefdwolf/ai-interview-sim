@@ -1,56 +1,102 @@
 # Setup and deploy
 
-About 30 minutes. You need five accounts; only Anthropic needs a card. Paste every value into Vercel (step 6), never into the repository or a chat.
+About 30 minutes. One command asks for each key, checks that it works, and sends it to Railway. Never put keys in the repository or a chat.
 
 | Service | What it does here | Cost |
 |---|---|---|
-| Supabase | Database and private recordings | Free |
+| Railway | Runs the site, its database and the disk for recordings | Hobby plan, $5 a month including $5 of use |
 | Google Cloud | Sign in with Google | Free |
 | Deepgram | Interviewer's voice, live captions, transcription | $200 free credit, no card |
 | Anthropic | Questions, follow-ups, reports | Pay as you go; add about $10 |
-| Vercel | Hosting | Free |
 
-## 1. Supabase
-
-1. Create a project at [supabase.com](https://supabase.com). Save the database password it asks for.
-2. Click **Connect** at the top, choose **Transaction pooler**, and copy the URL. Replace `[YOUR-PASSWORD]` with the password. This is `DATABASE_URL`.
-3. In **Settings > API**, copy the project URL (`SUPABASE_URL`) and the secret key (`SUPABASE_SERVICE_KEY`).
-
-There is no SQL to run. The site creates its tables and its private recordings bucket the first time it needs them.
-
-## 2. Google sign-in
+## 1. Google sign-in
 
 1. Open [Google Cloud Console](https://console.cloud.google.com), create a project, and go to **APIs & Services**.
 2. Set up the consent screen: user type **External**, app name "Interview Simulator", your email. Privacy page: `https://YOUR-SITE/privacy`. The only scopes needed are `openid`, `email` and `profile`.
 3. **Publish the app** (Audience > Publish app). If you skip this, only test users you list by hand can sign in, and your reviewers will be locked out.
-4. **Credentials > Create credentials > OAuth client ID > Web application**. Add these redirect URIs:
+4. **Credentials > Create credentials > OAuth client ID > Web application**. Add these redirect URIs, exactly:
    - `https://YOUR-SITE/auth/callback`
    - `http://localhost:3000/auth/callback`
-5. Copy `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+5. Keep the client ID and client secret for step 5.
 
-You won't know YOUR-SITE until step 6. Come back and add it then.
+## 2. Deepgram
 
-## 3. Deepgram
+Sign up at [console.deepgram.com](https://console.deepgram.com), then **API Keys > Create**. Choose the **Member** role: lower roles can't issue the short-lived tokens that live captions use.
 
-Sign up at [console.deepgram.com](https://console.deepgram.com), then **API Keys > Create**. Choose the **Member** role: lower roles can't issue the short-lived tokens that live captions use. This is `DEEPGRAM_API_KEY`.
+## 3. Anthropic
 
-## 4. Anthropic
+At [platform.claude.com](https://platform.claude.com), add credit, set a monthly spend limit, and create a key. A claude.ai subscription does not include API credit.
 
-At [platform.claude.com](https://platform.claude.com), add credit, set a monthly spend limit, and create a key. This is `ANTHROPIC_API_KEY`. A claude.ai subscription does not include API credit.
+## 4. Railway
 
-If cost matters more than quality, set `INTERVIEW_MODEL` and `REPORT_MODEL` to `claude-haiku-5-5`, which is far cheaper. If the interviewer feels slow, try that on `INTERVIEW_MODEL` alone.
+1. At [railway.com](https://railway.com), create a project from the GitHub repository, then add a **Postgres** database to the same project.
+2. Install the command line tool:
 
-## 5. The rest
+   ```bash
+   brew install railway
+   ```
 
-- `SESSION_SECRET`: run `openssl rand -base64 32` and use the output.
-- `TEAM_EMAILS` and `INSTRUCTOR_EMAILS`: Google addresses that get Team view, separated by commas.
+3. Sign in and link this folder. Choose the project, then the site's service (not Postgres):
 
-## 6. Vercel
+   ```bash
+   railway login
+   ```
 
-1. At [vercel.com](https://vercel.com), choose **Add New > Project** and import the GitHub repository. Keep the detected Next.js settings.
-2. Add every variable from `.env.example`. For `APP_URL`, use the address Vercel gives you, such as `https://ai-interview-sim.vercel.app`.
-3. Deploy. Then add `https://YOUR-SITE/auth/callback` to the Google client from step 2.
-4. Changed a variable later? Redeploy for it to take effect.
+   ```bash
+   railway link
+   ```
+
+4. Add a disk for recordings. Without it the site refuses to save answers, because every deploy would erase them:
+
+   ```bash
+   railway volume add --mount-path /data
+   ```
+
+5. Get a web address. This one ends in `up.railway.app`:
+
+   ```bash
+   railway domain
+   ```
+
+**Using your own domain?** Run `railway domain interview.example.com` instead, and add the DNS records it prints at your registrar. Then set the address, so Google sends people back to the right place:
+
+```bash
+railway variable set APP_URL=https://interview.example.com
+```
+
+## 5. Enter the keys
+
+```bash
+npm install
+```
+
+```bash
+npm run setup
+```
+
+It hides keys as you paste them, tests the Anthropic and Deepgram ones, saves everything to `.env.local` (which git ignores), and offers to send it all to Railway. Run it again any time to change something: Enter keeps what you have.
+
+To test the saved keys without changing anything:
+
+```bash
+npm run setup -- --check
+```
+
+## 6. Deploy
+
+Railway deploys every push to `main`. To deploy new settings without a push:
+
+```bash
+railway redeploy
+```
+
+Then open `https://YOUR-SITE/api/health`. `{"ok":true}` means the settings, database and disk all work. If it says `false`, the reason is in the logs:
+
+```bash
+railway logs
+```
+
+The site creates its own tables. There is no SQL to run.
 
 ## 7. Check it before you post the link
 
@@ -60,11 +106,13 @@ If cost matters more than quality, set `INTERVIEW_MODEL` and `REPORT_MODEL` to `
 4. Do the same on a phone.
 5. Open Team view with a team account, and look at the AI call log for errors and slow calls.
 
-## Run it on your computer
+**Too slow or too expensive?** `claude-haiku-5-5` is faster and far cheaper, with weaker feedback. Try it on the interviewer first:
 
 ```bash
-npm install
+railway variable set INTERVIEW_MODEL=claude-haiku-5-5
 ```
+
+## Run it on your computer
 
 With no keys, to look around (the AI is scripted and ignores what you say):
 
@@ -72,12 +120,10 @@ With no keys, to look around (the AI is scripted and ignores what you say):
 npm run demo
 ```
 
-Then open `http://localhost:3000/auth/dev?email=team@demo.local`. This sign-in exists only in development.
-
-With real keys, copy `.env.example` to `.env.local`, fill it in, and:
+With real keys, after `npm run setup`:
 
 ```bash
 npm run dev
 ```
 
-Locally you can leave the Supabase and Google values blank: the database and recordings go in `.data/`, and `/auth/dev` signs you in.
+Either way, open `http://localhost:3000/auth/dev?email=team@demo.local`. This sign-in exists only in development. The database and recordings go in `.data/`.

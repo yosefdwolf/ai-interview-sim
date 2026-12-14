@@ -82,7 +82,7 @@ create table if not exists ai_calls (
 );
 create index if not exists ai_calls_interview on ai_calls (interview_id, created_at);
 
--- Supabase exposes the public schema over its own REST API. RLS with no policies closes it;
+-- Some hosts (Supabase) expose the public schema over a REST API. RLS with no policies closes it;
 -- this app connects as the table owner, which is not affected.
 alter table schema_meta enable row level security;
 alter table users enable row level security;

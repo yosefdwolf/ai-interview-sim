@@ -1,7 +1,6 @@
 import { api, jsonBody, Problem } from "@/lib/http";
 import { startInterview } from "@/lib/interviews";
 
-export const maxDuration = 60;
 
 export const POST = api(async (req, user) => {
   const b = await jsonBody(req);
