@@ -174,36 +174,19 @@ async function playStream(body: ReadableStream<Uint8Array>): Promise<Playing> {
   };
 }
 
-function deviceVoice(text: string): Playing | null {
-  if (!("speechSynthesis" in window)) return null;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "en-US";
-  let finish = () => {};
-  const done = new Promise<void>((r) => (finish = r));
-  u.onend = u.onerror = () => finish();
-  const guard = setTimeout(finish, 4000 + text.length * 90);
-  void done.then(() => clearTimeout(guard));
-  speechSynthesis.speak(u);
-  return {
-    done,
-    stop() {
-      speechSynthesis.cancel();
-      finish();
-    },
-  };
-}
-
-/** The interviewer's voice, or the device's own voice if that fails. Null means text only. */
-export async function say(turnId: string, text: string): Promise<Playing | null> {
+/**
+ * Says the current question, or the goodbye. Null means the voice is unavailable and the words on
+ * screen have to do: the browser's built-in voice would be jarring halfway through an interview.
+ */
+export async function say(turnId: string, line?: "goodbye"): Promise<Playing | null> {
   try {
     const ctl = new AbortController();
-    const late = setTimeout(() => ctl.abort(), 12_000);
-    const res = await fetch(`/api/turns/${turnId}/speech`, { signal: ctl.signal }).finally(() => clearTimeout(late));
+    const late = setTimeout(() => ctl.abort(), line ? 4000 : 12_000);
+    const res = await fetch(`/api/turns/${turnId}/speech${line ? `?line=${line}` : ""}`, { signal: ctl.signal }).finally(() => clearTimeout(late));
     if (!res.ok || !res.body) throw new Error(String(res.status));
     return await playStream(res.body);
   } catch {
-    return deviceVoice(text);
+    return null;
   }
 }
 

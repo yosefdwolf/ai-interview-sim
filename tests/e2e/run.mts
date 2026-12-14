@@ -152,6 +152,7 @@ try {
     // Question 1 gets two follow-ups, questions 2 and 3 get one: 7 answers in all.
     for (let i = 0; i < 6; i++) await answer(page);
     const ended = Date.now();
+    await page.getByText("Thanks for talking with me today").waitFor();
     await page.waitForURL(/\/interviews\//);
     await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
     assert.ok(Date.now() - ended < 60_000);
@@ -319,6 +320,16 @@ try {
     await page.getByText("3 of 3 interviews left today").waitFor();
   });
 
+  await check("Skip works before the voice arrives, and a double click does not send an empty answer", async () => {
+    const { page } = await person("pam@test.dev");
+    control.delayMs.speak = 2500;
+    await begin(page);
+    await page.getByRole("button", { name: "Skip to my answer" }).dblclick();
+    await page.getByText(/^Your turn\. /).waitFor({ timeout: 1500 });
+    await page.waitForTimeout(3500);
+    assert.ok(await page.getByText(/^Your turn\. /).isVisible(), "the late voice is dropped and nothing was sent");
+  });
+
   await check("questions that cannot be written are reported on Setup", async () => {
     const { page } = await person("ian@test.dev");
     control.fail.plan = 2;
@@ -474,8 +485,8 @@ try {
     control.captionsUp = false;
     control.fail.speak = 2;
     await begin(page);
-    await page.getByRole("button", { name: "Skip to my answer" }).click({ timeout: 8000 }).catch(() => {});
     await yourTurn(page);
+    await page.getByText("voice isn't available").or(page.getByText("voice isn’t available")).waitFor();
     await page.getByText("Live transcript isn't available").waitFor();
     await page.waitForTimeout(1200);
     await page.getByRole("button", { name: "Done answering" }).click();

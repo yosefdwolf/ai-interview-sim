@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, call } from "@/lib/client/api";
 import { captions, closeMic, level, micLive, openMic, record, say, unlocked, VOICE_LEVEL, type Captions, type MicProblem, type Playing, type Take } from "@/lib/client/audio";
-import { clock, plural } from "@/lib/format";
+import { clock, GOODBYE, plural } from "@/lib/format";
 import type { AnswerResult, interviewState, OpenTurn } from "@/lib/interviews";
 import { Brand } from "./Brand";
 import { Confirm } from "./Confirm";
@@ -38,6 +38,7 @@ export function InterviewRoom({ initial }: { initial: State }) {
   const [slow, setSlow] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [voiceDown, setVoiceDown] = useState(false);
+  const [bye, setBye] = useState(false);
 
   const phaseRef = useRef<Phase>("gate");
   const setPhase = (p: Phase) => ((phaseRef.current = p), setPhaseState(p));
@@ -68,6 +69,22 @@ export function InterviewRoom({ initial }: { initial: State }) {
     closeMic();
     router.replace(`/interviews/${initial.id}`);
   }, [hush, initial.id, router]);
+
+  /** Every question answered: say goodbye, and start on the report while that plays. */
+  const farewell = useCallback(async (turnId: string) => {
+    hush();
+    closeMic();
+    setBye(true);
+    setNotice("");
+    setPhase("leaving");
+    void fetch(`${path}/report`, { method: "POST", keepalive: true }).catch(() => {}); // the report page asks again
+    const mine = round.current;
+    const p = await say(turnId, "goodbye");
+    if (mine !== round.current) return p?.stop();
+    playing.current = p;
+    await p?.done;
+    if (mine === round.current) finish();
+  }, [finish, hush, path]);
 
   const listen = useCallback(() => {
     if (!micLive()) {
@@ -106,6 +123,7 @@ export function InterviewRoom({ initial }: { initial: State }) {
       if (!spokeAt && loud >= 3) {
         spokeAt = now;
         setQuiet(false);
+        setNotice("");
       }
       if (spokeAt) setSpokenMs(now - spokeAt);
       else if (now - began > QUIET_MS) setQuiet(true);
@@ -121,7 +139,7 @@ export function InterviewRoom({ initial }: { initial: State }) {
       setTurn(t);
       setText("");
       setPhase("speaking");
-      const p = await say(t.id, t.text);
+      const p = await say(t.id);
       if (mine !== round.current) return p?.stop();
       setVoiceDown(!p);
       playing.current = p;
@@ -152,7 +170,7 @@ export function InterviewRoom({ initial }: { initial: State }) {
           setNotice(r.message ?? "");
           return setPhase("failed");
         }
-        return finish();
+        return r.status === "completed" ? void farewell(u.turnId) : finish();
       }
       setAnswered((n) => n + 1);
       setNotice("");
@@ -174,7 +192,7 @@ export function InterviewRoom({ initial }: { initial: State }) {
     } finally {
       clearTimeout(t);
     }
-  }, [ask, finish, hush, listen, path]);
+  }, [ask, farewell, finish, hush, listen, path]);
 
   const done = useCallback(
     async (ending: boolean) => {
@@ -192,6 +210,13 @@ export function InterviewRoom({ initial }: { initial: State }) {
   );
   const doneRef = useRef(done);
   doneRef.current = done;
+
+  /** Works before the voice has started, too: whatever arrives after this is dropped. */
+  function skip() {
+    if (playing.current) return playing.current.stop();
+    hush();
+    listen();
+  }
 
   async function end() {
     setConfirming(false);
@@ -259,6 +284,7 @@ export function InterviewRoom({ initial }: { initial: State }) {
     if (liveBox.current) liveBox.current.scrollTop = liveBox.current.scrollHeight;
   }, [text]);
 
+  const saved = Math.max(initial.answered, answered);
   const left = Math.max(0, LIMIT_MS - spokenMs);
   const status: Record<Phase, [string, string]> = {
     gate: ["", "Ready when you are"],
@@ -310,8 +336,8 @@ export function InterviewRoom({ initial }: { initial: State }) {
                 {notice && <p className="notice bad" role="alert">{notice}</p>}
                 {problem && <MicHelp problem={problem} />}
                 <p>
-                  {initial.answered || answered
-                    ? `You've answered ${plural(Math.max(initial.answered, answered), "question")} so far, and those answers are saved. The interviewer will repeat the current one.`
+                  {saved
+                    ? `${saved === 1 ? "The answer you've given is" : `Your ${saved} answers so far are`} saved. The interviewer will repeat the current question.`
                     : "The interviewer will ask the first question out loud. Answer when it finishes."}
                 </p>
                 <div className="actions">
@@ -321,9 +347,9 @@ export function InterviewRoom({ initial }: { initial: State }) {
               </div>
             ) : (
               <>
-                <p className="ask" aria-live="polite" ref={question} tabIndex={-1}>{turn.text}</p>
+                <p className="ask" aria-live="polite" ref={question} tabIndex={-1}>{bye ? GOODBYE : turn.text}</p>
                 {voiceDown && phase !== "sending" && <p className="notice warn">The interviewer&rsquo;s voice isn&rsquo;t available right now. Read the question above and answer out loud.</p>}
-                {notice && <p className="notice bad" role="alert">{notice}</p>}
+                {notice && <p className={`notice ${phase === "listening" ? "warn" : "bad"}`} role="alert">{notice}</p>}
 
                 <div className={`stage stack ${phase === "listening" ? "on" : ""}`} style={{ "--gap": "12px" } as React.CSSProperties}>
                   <div className="row between" style={{ flexWrap: "nowrap" }}>
@@ -347,7 +373,7 @@ export function InterviewRoom({ initial }: { initial: State }) {
 
                 <div className="actions">
                   {phase === "speaking" ? (
-                    <button className="btn quiet main" onClick={() => playing.current?.stop()}>Skip to my answer</button>
+                    <button className="btn quiet main" onClick={skip}>Skip to my answer</button>
                   ) : phase === "unsent" ? (
                     <button className="btn main" onClick={() => void send()}>Send my answer again</button>
                   ) : (
@@ -368,7 +394,7 @@ export function InterviewRoom({ initial }: { initial: State }) {
             ? "Your current answer will be included, and you'll get a report on everything you've said so far."
             : answered
               ? `You'll get a report on the ${plural(answered, "answer")} you've given.`
-              : "You haven't answered anything yet, so there will be no report. This still counts as one of today's interviews."}
+              : "You haven't answered anything yet, so there will be no report, and this counts as one of today's interviews. To take a break instead, close the page and come back within 30 minutes."}
         </p>
       </Confirm>
     </>

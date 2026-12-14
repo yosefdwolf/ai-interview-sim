@@ -9,3 +9,6 @@ export const STATUS: Record<Status, string> = {
   failed: "Failed",
 };
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** How a finished interview closes, spoken and shown. */
+export const GOODBYE = "That's everything I wanted to ask. Thanks for talking with me today.";

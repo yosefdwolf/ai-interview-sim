@@ -6,6 +6,7 @@ import { LISTEN_MODEL, transcribe, type Transcription } from "./ai/deepgram";
 import { followUp, planQuestions, type Exchange } from "./ai/interviewer";
 import type { User } from "./auth";
 import { query, tx, type Query, type Row } from "./db";
+import { GOODBYE } from "./format";
 import { notFound, Problem } from "./http";
 import { norm, timing } from "./measures";
 import type { AnsweredTurn, ReportContent } from "./report-types";
@@ -358,7 +359,16 @@ export async function audioFor(user: User, turnId: string) {
 }
 
 /** The question being asked right now, for the voice. Only the owner of a live interview can spend on speech. */
-export async function promptToSpeak(user: User, turnId: string) {
+export async function promptToSpeak(user: User, turnId: string, goodbye: boolean) {
+  if (goodbye) {
+    const [t] = await query(
+      `select t.interview_id from turns t join interviews i on i.id = t.interview_id
+       where t.id = $1 and i.user_id = $2 and i.status = 'completed' and i.ended_at > now() - interval '1 minute'`,
+      [turnId, user.id],
+    );
+    if (!t) throw notFound();
+    return { text: GOODBYE, interviewId: t.interview_id as string };
+  }
   const [t] = await query(
     `select t.id, t.prompt_text, t.interview_id from turns t join interviews i on i.id = t.interview_id
      where t.id = $1 and i.user_id = $2 and i.status = 'in_progress' and t.answered_at is null`,

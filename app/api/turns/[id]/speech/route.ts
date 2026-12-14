@@ -3,8 +3,8 @@ import { speak, VOICE_MODEL } from "@/lib/ai/deepgram";
 import { api } from "@/lib/http";
 import { promptToSpeak } from "@/lib/interviews";
 
-export const GET = api(async (_req, user, { id }) => {
-  const { text, interviewId } = await promptToSpeak(user, id);
+export const GET = api(async (req, user, { id }) => {
+  const { text, interviewId } = await promptToSpeak(user, id, new URL(req.url).searchParams.get("line") === "goodbye");
   const voice = await callAI(
     { interviewId, turnId: id, step: "speech", promptVersion: "speech-2", model: VOICE_MODEL, input: { text } },
     (signal) => speak(text, signal),

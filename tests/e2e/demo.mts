@@ -11,7 +11,7 @@ import { startFakes } from "./fakes.mts";
 const PORT = process.env.PORT || "3000";
 const FAKES = 3199;
 const wav = `${tmpdir()}/demo-voice.wav`;
-let voice = Buffer.alloc(0); // off macOS the site falls back to the browser's own voice
+let voice = Buffer.alloc(0); // off macOS the questions are only shown, not spoken
 try {
   execFileSync("say", ["-o", wav, "--file-format=WAVE", "--data-format=LEI16@24000", "This is a demo voice. Your question is on the screen."]);
   voice = readFileSync(wav);
