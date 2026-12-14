@@ -1,6 +1,6 @@
 /**
  * Runs the current analyzer over a Team view export and compares it with the saved reports (spec D2).
- *   ANTHROPIC_API_KEY=... npm run reanalyze -- export-interviews-2026-12-16.json [--id <interview>] [--limit 5]
+ *   OPENAI_API_KEY=... npm run reanalyze -- export-interviews-2026-12-16.json [--id <interview>] [--limit 5]
  * Edit the prompts in lib/ai/analyzer.ts and raise REPORT_VERSION first. Nothing is written to the database.
  */
 import { readFileSync, writeFileSync } from "node:fs";

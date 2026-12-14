@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { callAI } from "./call";
-import { askClaude, INTERVIEW_MODEL } from "./claude";
+import { askModel, INTERVIEW_MODEL } from "./openai";
 
 const PLAN_VERSION = "questions-1";
 const FOLLOWUP_VERSION = "followup-1";
@@ -23,7 +23,7 @@ Cover a different skill with each one, such as teamwork, conflict, failure, init
   const r = await callAI(
     { interviewId, step: "question", promptVersion: PLAN_VERSION, model: INTERVIEW_MODEL, input: { system: PERSONA, prompt } },
     async (signal) => {
-      const out = await askClaude({ model: INTERVIEW_MODEL, system: PERSONA, prompt, schema, effort: "low", maxTokens: 3000, signal });
+      const out = await askModel({ model: INTERVIEW_MODEL, system: PERSONA, prompt, schema, effort: "low", maxTokens: 8000, signal });
       const questions = out.value.questions.map((q) => q.trim()).filter(Boolean).slice(0, count);
       if (questions.length < count) throw new Error(`Expected ${count} questions, got ${questions.length}`);
       return { ...out, value: { questions } };
@@ -63,7 +63,7 @@ ${
   const r = await callAI(
     { interviewId: p.interviewId, turnId: p.turnId, step: "followup", promptVersion: FOLLOWUP_VERSION, model: INTERVIEW_MODEL, input: { system: PERSONA, prompt } },
     async (signal) => {
-      const out = await askClaude({ model: INTERVIEW_MODEL, system: PERSONA, prompt, schema, effort: "low", maxTokens: 2000, signal });
+      const out = await askModel({ model: INTERVIEW_MODEL, system: PERSONA, prompt, schema, effort: "low", maxTokens: 6000, signal });
       if ((first || out.value.askAnother) && !out.value.followUp.trim()) throw new Error("The follow-up was empty");
       return out;
     },

@@ -25,7 +25,7 @@ export default async function Privacy() {
         <h2>Which companies process it</h2>
         <ul>
           <li><b>Deepgram</b> turns your speech into text and gives the interviewer its voice. We send every request with its model-training opt-out switched on.</li>
-          <li><b>Anthropic</b> writes the questions, follow-ups and report from the text of your answers. It doesn&rsquo;t receive your recordings.</li>
+          <li><b>OpenAI</b> writes the questions, follow-ups and report from the text of your answers. It doesn&rsquo;t receive your recordings, and it doesn&rsquo;t train its models on what we send. It may keep a copy for up to 30 days to check for misuse.</li>
           <li><b>Railway</b> hosts the site, its database and the recordings.</li>
           <li><b>Google</b> handles sign-in.</li>
         </ul>

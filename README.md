@@ -33,7 +33,7 @@ Open `http://localhost:3000/auth/dev?email=team@demo.local`. In the demo the AI 
 | Database, recordings | Railway Postgres and a private disk | Nothing has a public address |
 | Sign-in | Google, handled on our server | Roles come from a list of emails, checked on every request |
 | Speech | Deepgram Nova-3 and Aura-2 | Keeps "um" and "uh" in transcripts, and times every word |
-| Questions, follow-ups, report | Claude, through the Anthropic API | Set the model with an environment variable |
+| Questions, follow-ups, report | OpenAI (GPT-6.2 Sol) | Set the model with an environment variable |
 
 **One turn.** The browser records the answer and streams a copy for live captions. On Done answering, the server saves the recording and transcribes it, and starts on the follow-up from the captions at the same time. The saved transcript always comes from the recording.
 
@@ -48,7 +48,7 @@ Open `http://localhost:3000/auth/dev?email=team@demo.local`. In the demo the AI 
 Export from Team view, edit [lib/ai/analyzer.ts](lib/ai/analyzer.ts), raise `REPORT_VERSION`, then:
 
 ```bash
-ANTHROPIC_API_KEY=... npm run reanalyze -- export-interviews-2026-12-16.json --limit 5
+OPENAI_API_KEY=... npm run reanalyze -- export-interviews-2026-12-16.json --limit 5
 ```
 
 ## Tests

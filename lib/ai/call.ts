@@ -12,7 +12,7 @@ export interface CallInfo {
 export interface CallResult<T> {
   value: T;
   costUsd: number;
-  /** Set when a fallback served the call. */
+  /** The exact model version that answered. */
   model?: string;
 }
 

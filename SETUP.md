@@ -7,7 +7,7 @@ About 30 minutes. One command asks for each key, checks that it works, and sends
 | Railway | Runs the site, its database and the disk for recordings | Hobby plan, $5 a month including $5 of use |
 | Google Cloud | Sign in with Google | Free |
 | Deepgram | Interviewer's voice, live captions, transcription | $200 free credit, no card |
-| Anthropic | Questions, follow-ups, reports | Pay as you go; add about $10 |
+| OpenAI | Questions, follow-ups, reports | Pay as you go; add about $10 |
 
 ## 1. Google sign-in
 
@@ -23,9 +23,9 @@ About 30 minutes. One command asks for each key, checks that it works, and sends
 
 Sign up at [console.deepgram.com](https://console.deepgram.com), then **API Keys > Create**. Choose the **Member** role: lower roles can't issue the short-lived tokens that live captions use.
 
-## 3. Anthropic
+## 3. OpenAI
 
-At [platform.claude.com](https://platform.claude.com), add credit, set a monthly spend limit, and create a key. A claude.ai subscription does not include API credit.
+At [platform.openai.com](https://platform.openai.com), add credit under **Billing**, set a monthly budget, then create a key under **API keys**. A ChatGPT subscription does not include API credit.
 
 ## 4. Railway
 
@@ -74,7 +74,7 @@ npm install
 npm run setup
 ```
 
-It hides keys as you paste them, tests the Anthropic and Deepgram ones, saves everything to `.env.local` (which git ignores), and offers to send it all to Railway. Run it again any time to change something: Enter keeps what you have.
+It hides keys as you paste them, tests the OpenAI and Deepgram ones, saves everything to `.env.local` (which git ignores), and offers to send it all to Railway. Run it again any time to change something: Enter keeps what you have.
 
 To test the saved keys without changing anything:
 
@@ -106,10 +106,10 @@ The site creates its own tables. There is no SQL to run.
 4. Do the same on a phone.
 5. Open Team view with a team account, and look at the AI call log for errors and slow calls.
 
-**Too slow or too expensive?** `claude-haiku-5-5` is faster and far cheaper, with weaker feedback. Try it on the interviewer first:
+**Too slow or too expensive?** `gpt-6-luna` costs a twentieth as much, with weaker feedback. Try it on the interviewer first:
 
 ```bash
-railway variable set INTERVIEW_MODEL=claude-haiku-5-5
+railway variable set INTERVIEW_MODEL=gpt-6-luna
 ```
 
 ## Run it on your computer

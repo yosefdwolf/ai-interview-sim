@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage } from "node:http";
 import { WebSocketServer } from "ws";
 
-/** Local stand-ins for Deepgram and Anthropic. They check requests the way the real ones do. */
+/** Local stand-ins for Deepgram and OpenAI. They check requests the way the real ones do. */
 export const control = {
   /** What the next recordings "say". The default is used when the queue is empty. */
   answers: [] as string[],
@@ -30,7 +30,7 @@ const read = async (req: IncomingMessage) => {
   return Buffer.concat(parts);
 };
 
-function claude(prompt: string) {
+function model(prompt: string) {
   const plan = /Write (\d) behavioral/.exec(prompt);
   if (plan) return ["plan", { questions: Array.from({ length: +plan[1] }, (_, i) => `Tell me about time number ${i + 1} when a project went badly.`) }] as const;
   if (prompt.includes("Write your next follow-up")) {
@@ -70,14 +70,20 @@ export function startFakes(port: number, voice: Buffer) {
       return true;
     };
 
-    if (url.pathname === "/v1/messages") {
-      if (req.headers.authorization !== "Bearer test-anthropic") return json(401, {});
+    if (url.pathname === "/v1/responses") {
+      if (req.headers.authorization !== "Bearer test-openai") return json(401, {});
       const b = JSON.parse(body.toString());
-      const [step, out] = claude(b.messages[0].content);
+      if (b.store !== false) return json(400, { error: { message: "answers must not be stored" } });
+      if (b.text?.format?.type !== "json_schema" || !b.text.format.strict || b.temperature !== undefined) return json(400, { error: { message: "bad request" } });
+      const [step, out] = model(b.input);
       if (!(await gate(step, b))) return;
       return json(200, {
-        id: "msg_1", type: "message", role: "assistant", model: b.model, stop_reason: "end_turn", stop_sequence: null,
-        content: [{ type: "text", text: JSON.stringify(out) }], usage: { input_tokens: 1000, output_tokens: 200 },
+        id: "resp_1", object: "response", status: "completed", model: b.model, error: null, incomplete_details: null,
+        output: [
+          { type: "reasoning", id: "rs_1", summary: [] },
+          { type: "message", id: "msg_1", role: "assistant", status: "completed", content: [{ type: "output_text", text: JSON.stringify(out), annotations: [] }] },
+        ],
+        usage: { input_tokens: 1000, input_tokens_details: { cached_tokens: 0 }, output_tokens: 200, output_tokens_details: { reasoning_tokens: 50 }, total_tokens: 1200 },
       });
     }
     if (url.pathname.startsWith("/v1/")) {

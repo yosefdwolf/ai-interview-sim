@@ -27,7 +27,7 @@ const env = {
   DATABASE_URL: `postgres://postgres@127.0.0.1:${PG}/postgres`,
   SESSION_SECRET: SECRET, TEAM_EMAILS: "team@test.dev", INSTRUCTOR_EMAILS: "prof@test.dev",
   DEEPGRAM_API_KEY: "test-deepgram", DEEPGRAM_BASE_URL: `http://localhost:${FAKES}`,
-  ANTHROPIC_API_KEY: "test-anthropic", ANTHROPIC_BASE_URL: `http://localhost:${FAKES}`,
+  OPENAI_API_KEY: "test-openai", OPENAI_BASE_URL: `http://localhost:${FAKES}/v1`,
   AUDIO_DIR: `${tmp}/disk`, GOOGLE_CLIENT_ID: "test-google", GOOGLE_CLIENT_SECRET: "test-google-secret",
 } as NodeJS.ProcessEnv;
 
@@ -273,7 +273,7 @@ try {
     await begin(page);
     await yourTurn(page);
     const all = (await Promise.all(bodies)).join("\n");
-    for (const k of ["test-deepgram", "test-anthropic", "test-google-secret", SECRET]) assert.ok(!all.includes(k), `${k} reached the browser`);
+    for (const k of ["test-deepgram", "test-openai", "test-google-secret", SECRET]) assert.ok(!all.includes(k), `${k} reached the browser`);
   });
 
   await check("an empty answer is asked for again", async () => {

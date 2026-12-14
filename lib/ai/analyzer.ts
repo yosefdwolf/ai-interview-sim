@@ -2,7 +2,7 @@ import { z } from "zod";
 import { findFillers, locate, measure, textOf, type Range, type Word } from "../measures";
 import type { AnsweredTurn, AnswerReport, ReportContent } from "../report-types";
 import { callAI } from "./call";
-import { askClaude, REPORT_MODEL } from "./claude";
+import { askModel, REPORT_MODEL } from "./openai";
 
 export const REPORT_VERSION = "report-1";
 
@@ -87,7 +87,7 @@ Review each answer above and return one entry per answer number.
   const { answers } = await callAI(
     { interviewId, step: "report", promptVersion: REPORT_VERSION, model: REPORT_MODEL, input: { system: SYSTEM, prompt } },
     async (signal) => {
-      const out = await askClaude({ model: REPORT_MODEL, system: SYSTEM, prompt, schema, effort: "low", maxTokens: 6000, signal });
+      const out = await askModel({ model: REPORT_MODEL, system: SYSTEM, prompt, schema, effort: "low", maxTokens: 12_000, signal });
       for (const g of group)
         if (!out.value.answers.some((a) => a.answer === g.number)) throw new Error(`No review for answer ${g.number}`);
       return out;
@@ -146,7 +146,7 @@ Measured: ${m.fillerCount} fillers (${m.fillersPerMinute} a minute${m.fillersFla
 Choose the three changes that would help this candidate most in their next interview, most important first. Make them different from each other, and tie each one to the answer that shows it best. If there were fewer than three answers, point more than one fix at the same answer. Use the measured numbers above when you mention a number; do not work out your own.`;
   const overall = await callAI(
     { interviewId, step: "report", promptVersion: REPORT_VERSION, model: REPORT_MODEL, input: { system: SYSTEM, prompt } },
-    (signal) => askClaude({ model: REPORT_MODEL, system: SYSTEM, prompt, schema: overallSchema, effort: "low", maxTokens: 5000, signal }),
+    (signal) => askModel({ model: REPORT_MODEL, system: SYSTEM, prompt, schema: overallSchema, effort: "low", maxTokens: 10_000, signal }),
     { timeoutMs: 30_000 },
   );
   const clamp = (n: number) => Math.min(Math.max(1, n), turns.length);

@@ -12,13 +12,23 @@ import { Writable } from "node:stream";
 import { REQUIRED } from "../lib/env.ts";
 
 const FILE = ".env.local";
+const INTERVIEW_MODEL = process.env.INTERVIEW_MODEL || "gpt-6.2-sol";
 type Verdict = { ok: boolean; say: string };
 
-const anthropic = async (key: string): Promise<Verdict> => {
-  const base = process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com";
-  const r = await fetch(`${base}/v1/models`, { headers: { "x-api-key": key, "anthropic-version": "2023-06-01" }, signal: AbortSignal.timeout(10_000) });
-  if (r.ok) return { ok: true, say: "Works. This doesn't check your credit balance." };
-  if (r.status === 401 || r.status === 403) return { ok: false, say: "Anthropic doesn't accept this key." };
+/** A tiny real request (a small fraction of a cent), because a good key on an account with no credit is the usual surprise. */
+const openai = async (key: string): Promise<Verdict> => {
+  const base = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
+  const r = await fetch(`${base}/responses`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ model: INTERVIEW_MODEL, input: "Say ok.", reasoning: { effort: "low" }, max_output_tokens: 64, store: false }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (r.ok) return { ok: true, say: "Works, and the account has credit." };
+  const { error } = (await r.json().catch(() => ({}))) as { error?: { code?: string } };
+  if (r.status === 401) return { ok: false, say: "OpenAI doesn't accept this key." };
+  if (r.status === 403 || r.status === 404) return { ok: false, say: `This key isn't allowed to use ${INTERVIEW_MODEL}. Create one with All permissions.` };
+  if (error?.code === "insufficient_quota") return { ok: true, say: "The key is right, but the account has no credit. Interviews will fail until you add some." };
   throw new Error(String(r.status));
 };
 const deepgram = async (key: string): Promise<Verdict> => {
@@ -34,7 +44,7 @@ const emails = async (list: string): Promise<Verdict> =>
 
 interface Setting { key: string; ask: string; where?: string; secret?: boolean; optional?: boolean; test?(v: string): Promise<Verdict> }
 const SETTINGS: Setting[] = [
-  { key: "ANTHROPIC_API_KEY", ask: "Anthropic API key", where: "platform.claude.com > API keys", secret: true, test: anthropic },
+  { key: "OPENAI_API_KEY", ask: "OpenAI API key", where: "platform.openai.com > API keys", secret: true, test: openai },
   { key: "DEEPGRAM_API_KEY", ask: "Deepgram API key", where: "console.deepgram.com > API Keys, Member role", secret: true, test: deepgram },
   {
     key: "GOOGLE_CLIENT_ID", ask: "Google client ID", where: "console.cloud.google.com > APIs & Services > Credentials",

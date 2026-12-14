@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { analyze, REPORT_VERSION } from "./ai/analyzer";
 import { callAI } from "./ai/call";
-import { REPORT_MODEL } from "./ai/claude";
+import { REPORT_MODEL } from "./ai/openai";
 import { LISTEN_MODEL, transcribe, type Transcription } from "./ai/deepgram";
 import { followUp, planQuestions, type Exchange } from "./ai/interviewer";
 import type { User } from "./auth";
