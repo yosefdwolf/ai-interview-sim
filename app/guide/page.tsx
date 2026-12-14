@@ -45,10 +45,10 @@ export default async function Guide() {
           <li><b>Top 3 things to fix</b> come first. Each one links to the answer it&rsquo;s about.</li>
           <li><b>The bar under each answer</b> is that answer drawn to scale: your words, filler words in yellow, and long silences striped. Click it to play from that point.</li>
           <li><b>The transcript</b> highlights every filler word. Click a word to hear it.</li>
-          <li><b>Filler words</b> are um, uh and basically, plus like, you know, I mean, sort of and kind of when they add nothing. &ldquo;I like databases&rdquo; doesn&rsquo;t count.</li>
-          <li><b>Red numbers</b> are flags: more than 5 fillers a minute, an answer under 30 seconds or over 2 minutes, or more than 10 seconds before starting. Follow-up answers are often short, and that&rsquo;s fine if you answered the question.</li>
+          <li><b>Filler words</b> are um, uh and basically, plus so, like, you know, I mean, sort of, kind of, right, well, yeah, actually and literally when they add nothing. &ldquo;I like databases&rdquo; doesn&rsquo;t count.</li>
+          <li><b>Red numbers</b> are flags: more than 5 fillers a minute, an answer under 30 seconds or over 2 minutes, or more than 10 seconds before starting. Follow-up answers are often short, so those are only flagged if the answer needs work.</li>
         </ul>
-        <p>The notes are written by AI and can be wrong. The counts and times are measured from your recording.</p>
+        <p>The notes are written by AI and can be wrong. Times are measured from your recording. The filler count can be off by one or two, because AI decides whether a &ldquo;like&rdquo; or a &ldquo;so&rdquo; meant anything.</p>
 
         <h2>If something goes wrong</h2>
         <ul>

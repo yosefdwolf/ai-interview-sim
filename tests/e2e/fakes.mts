@@ -46,7 +46,7 @@ function model(prompt: string) {
       quote: +m[1] === 2 ? "words nobody ever said here" : m[2].split(" ").slice(0, 6).join(" "),
       situation: true, task: true, action: true, result: false,
       rambling: false, ramblingWhy: "", ramblingQuote: "",
-      fillerIds: [...m[3].matchAll(/^([\d.]+):/gm)].map((x) => x[1]),
+      fillers: [...m[3].matchAll(/^([\d.]+):/gm)].map((x) => ({ id: x[1], filler: true })),
     }));
     return ["review", { answers }] as const;
   }

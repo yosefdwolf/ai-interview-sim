@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Filler word test</title>
+<style>
+body{font:17px/1.55 system-ui,sans-serif;max-width:760px;margin:36px auto;padding:0 20px;color:#16211c}h1{font-size:30px;margin:0 0 4px}.soft{color:#52605a}
+ol{list-style:none;padding:0;margin:22px 0}li{border-top:1px solid #dde3e0;padding:16px 0}.r{display:flex;gap:18px;align-items:center;justify-content:space-between}.t{font:22px/1.5 Georgia,serif}
+button{font:600 16px system-ui;padding:11px 20px;border:0;border-radius:9px;background:#0d5c46;color:#fff;cursor:pointer;white-space:nowrap}button.on{background:#b3341c}button:disabled{opacity:.45}
+mark{background:#ffd95e;border-radius:3px;padding:0 3px}.out{margin-top:8px}.ok{color:#0d5c46;font-weight:700}.bad{color:#b3341c;font-weight:700}#sum{font-size:22px;font-weight:700}
+</style>
+<h1>Filler word test</h1><p class="soft">Press Record, say the line the way you normally talk, and press Stop. The yellow words should be caught. The last line has none, so nothing should be tagged.</p>
+<p id="sum" role="status"></p><ol id="l"></ol>
+<p class="soft" style="font-size:14px">Your recordings go to Deepgram and OpenAI, the same as on the site. Each one is saved on this computer, in tests/voice/recordings, and replaces your last take of that line.</p>
+<script>
+const L=LINES_HERE,list=document.getElementById("l"),sum=document.getElementById("sum"),res=[];let busy=null;
+const esc=t=>t.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const rec=st=>{const t=["audio/webm;codecs=opus","audio/mp4"].find(x=>MediaRecorder.isTypeSupported(x)),r=new MediaRecorder(st,{mimeType:t,audioBitsPerSecond:32000}),p=[];r.ondataavailable=e=>p.push(e.data);r.start(1000);return()=>new Promise(k=>{r.onstop=()=>k(new Blob(p,{type:t}));r.stop()})};
+const paint=(t,e)=>{let h=esc(t);for(const k of Object.keys(e)){const all=[...h.matchAll(new RegExp("\\b"+k+"\\b","gi"))];if(all.length)h=h.slice(0,all[0].index)+"<mark>"+h.slice(all[0].index,all[0].index+k.length)+"</mark>"+h.slice(all[0].index+k.length)}return h};
+const tally=(r,e)=>{const miss=[],extra=[];for(const k of new Set([...Object.keys(e),...Object.keys(r.caught)])){const d=(r.caught[k]||0)-(e[k]||0);if(d<0)miss.push(k);if(d>0)extra.push(k)}return{miss,extra}};
+const say=(r,e)=>{const{miss,extra}=tally(r,e);return(miss.length?`<span class="bad">Missed: ${miss.map(esc).join(", ")}</span> `:"")+(extra.length?`<span class="bad">Tagged by mistake: ${extra.map(esc).join(", ")}</span>`:"")+(!miss.length&&!extra.length?'<span class="ok">All correct</span>':"")};
+const total=()=>{const d=res.filter(Boolean);if(!d.length)return;let n=0,g=0;d.forEach(r=>{const a=Object.values(r.expected).reduce((x,y)=>x+y,0);n+=a;g+=a-tally(r.site,r.expected).miss.length});sum.textContent=`Caught ${g} of ${n} filler words in ${d.length} of ${L.length} lines`};
+L.forEach(([t,e],n)=>{const li=document.createElement("li");li.innerHTML=`<div class="r"><span class="t">${paint(t,e)}</span><button>Record</button></div><div class="out" aria-live="polite"></div>`;list.append(li);const b=li.querySelector("button"),o=li.querySelector(".out");
+b.onclick=async()=>{const lock=v=>list.querySelectorAll("button").forEach(x=>x!==b&&(x.disabled=v));try{if(!busy){o.textContent="";lock(true);const c={echoCancellation:true,autoGainControl:true},st=[await navigator.mediaDevices.getUserMedia({audio:{...c,noiseSuppression:true}})];try{st.push(await navigator.mediaDevices.getUserMedia({audio:{...c,noiseSuppression:false}}))}catch{}
+busy={st,r:st.map(rec)};b.textContent="Stop";b.className="on"}else{b.disabled=true;b.textContent="Checking…";const x=await Promise.all(busy.r.map(f=>f()));busy.st.forEach(s=>s.getTracks().forEach(k=>k.stop()));busy=null;const f=new FormData();f.set("line",n);f.set("site",x[0],"a");if(x[1])f.set("raw",x[1],"b");
+const r=await(await fetch("/score",{method:"POST",body:f})).json();if(r.error)throw Error(r.error);if(!r.site)throw Error("nothing was recorded");res[n]=r;o.innerHTML=`${say(r.site,e)}<br><span class="soft">Heard: ${r.site.words.map((w,i)=>r.site.marked.includes(i)?`<mark>${esc(w)}</mark>`:esc(w)).join(" ")||"nothing"}</span>`+(r.raw&&say(r.raw,e)!==say(r.site,e)?`<br><span class="soft">Without noise removal: ${say(r.raw,e)}</span>`:"");total();b.textContent="Again";b.className="";b.disabled=false;lock(false)}}
+catch(err){if(busy)busy.st.forEach(s=>s.getTracks().forEach(k=>k.stop()));busy=null;b.disabled=false;b.className="";b.textContent="Record";lock(false);o.innerHTML=`<span class="bad">${err.name==="NotAllowedError"?"Allow the microphone for this page, then try again.":"That didn't work: "+esc(err.message)}</span>`}}});
+</script></html>

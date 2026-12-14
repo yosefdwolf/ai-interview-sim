@@ -199,10 +199,9 @@ export function InterviewRoom({ initial }: { initial: State }) {
       if (phaseRef.current !== "listening" || !take.current) return;
       setPhase("sending");
       clearInterval(timer.current);
-      const live = caps.current?.close() ?? "";
-      caps.current = null;
-      const blob = await take.current.stop();
-      take.current = null;
+      const [tape, heard] = [take.current, caps.current];
+      take.current = caps.current = null;
+      const [blob, live] = await Promise.all([tape.stop(), heard?.finish() ?? ""]);
       unsent.current = { blob, live, ending, turnId: turn.id };
       void send();
     },

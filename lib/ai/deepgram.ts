@@ -2,8 +2,8 @@ import type { Word } from "../measures";
 import type { CallResult } from "./call";
 
 /**
- * Not the newest model, on purpose. On the same recordings nova-3 often drops every "um", even with
- * filler_words on (0 of 5 in one test), while nova-2 kept 5 of 5. The filler count depends on it.
+ * Not the newest model, on purpose. The filler count depends on hearing every "um", and on 45 clips
+ * of real conversation nova-2 caught 66 of 70 "um"s and "uh"s where nova-3 caught 55.
  */
 export const LISTEN_MODEL = "nova-2";
 /** Live captions only help the speaker and start the follow-up early, so accuracy with words wins there. */

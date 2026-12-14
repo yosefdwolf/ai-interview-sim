@@ -160,7 +160,7 @@ try {
     assert.equal(await page.locator("article.answer").count(), 7);
     assert.equal(await page.locator("article blockquote").count(), 7);
     const first = page.locator("#answer-1");
-    assert.match(await first.locator("dl").innerText(), /Filler words\s+5\b/);
+    assert.match(await first.locator("dl").innerText(), /Filler words\s+6\b/);
     assert.match(await first.locator("dl").innerText(), /Answer length[\s\S]*Rambling[\s\S]*Time to start/);
     assert.equal(await page.getByText("words nobody ever said here").count(), 0, "a made-up quote is replaced");
     assert.ok((await page.locator(".fixes a").last().innerText()).includes("answer 7"), "a fix cannot point past the last answer");

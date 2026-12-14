@@ -16,13 +16,14 @@ export const LIMITS = {
   longMs: 120_000,
   slowStartMs: 10_000,
   pauseSeconds: 3,
+  fastWordsPerMinute: 190,
 };
 
 export const norm = (s: string) => s.toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9']/g, "");
 
-const ALWAYS = [["um"], ["uh"], ["basically"]];
+const ALWAYS = [["um"], ["uh"], ["er"], ["erm"], ["hmm"], ["basically"]];
 /** Often real words ("I like it", "what kind of bug"), so the analyzer decides these from context. */
-const SOMETIMES = [["like"], ["you", "know"], ["i", "mean"], ["sort", "of"], ["kind", "of"]];
+const SOMETIMES = [["like"], ["you", "know"], ["i", "mean"], ["sort", "of"], ["kind", "of"], ["so"], ["right"], ["actually"], ["literally"], ["well"], ["okay"], ["yeah"]];
 
 export interface FillerCandidate {
   range: Range;

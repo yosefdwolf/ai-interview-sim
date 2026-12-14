@@ -9,6 +9,8 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 test-results/
+# Somebody's real voice
+tests/voice/recordings/
 .DS_Store
 export-*.json
 reanalysis-*.json

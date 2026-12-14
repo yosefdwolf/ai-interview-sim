@@ -234,8 +234,9 @@ export function record(): Take {
 }
 
 export interface Captions {
-  /** Closes the socket and returns everything heard so far. */
-  close(): string;
+  close(): void;
+  /** Waits a moment for the last words, which are often the result, then closes. */
+  finish(): Promise<string>;
 }
 
 /**
@@ -249,15 +250,30 @@ export async function captions(interviewId: string, onText: (text: string) => vo
   let ws: WebSocket | null = null;
   let node: AudioWorkletNode | null = null;
   const waiting: ArrayBuffer[] = [];
+  let caughtUp = () => {};
   const text = () => `${settled} ${interim}`.trim();
-  const close = () => {
+  const unplug = () => {
     closed = true;
     if (node) {
       node.port.onmessage = null;
       source?.disconnect(node);
     }
+    node = null;
+  };
+  const close = () => {
+    unplug();
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "CloseStream" }));
     ws?.close();
+  };
+  const finish = async () => {
+    await new Promise((r) => setTimeout(r, 120)); // the last piece of sound is still on its way here
+    unplug();
+    if (ws?.readyState === WebSocket.OPEN) {
+      const last = new Promise<void>((r) => (caughtUp = r));
+      ws.send(JSON.stringify({ type: "Finalize" }));
+      await Promise.race([last, new Promise((r) => setTimeout(r, 600))]);
+    }
+    close();
     return text();
   };
   const failed = () => {
@@ -267,7 +283,7 @@ export async function captions(interviewId: string, onText: (text: string) => vo
     const c = await unlock();
     workletReady ??= c.audioWorklet.addModule("/pcm-worklet.js");
     await workletReady;
-    if (!source || closed) return { close };
+    if (!source || closed) return { close, finish };
     node = new AudioWorkletNode(c, "pcm", { numberOfOutputs: 0 });
     node.port.onmessage = (e) => {
       if (ws?.readyState === WebSocket.OPEN) ws.send(e.data);
@@ -291,6 +307,7 @@ export async function captions(interviewId: string, onText: (text: string) => vo
             interim = "";
           } else interim = t;
           if (!closed) onText(text());
+          if (m.from_finalize) caughtUp();
         };
         ws.onclose = failed;
       } catch {
@@ -300,5 +317,5 @@ export async function captions(interviewId: string, onText: (text: string) => vo
   } catch {
     failed();
   }
-  return { close };
+  return { close, finish };
 }

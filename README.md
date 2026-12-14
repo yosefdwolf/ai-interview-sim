@@ -28,7 +28,7 @@ To run the real thing, with your own keys or your own copy online, follow [SETUP
 
 ## What the AI is not trusted with
 
-- **Counting and timing.** [lib/measures.ts](lib/measures.ts) works these out from the time of each word. The AI only judges whether a "like" or "you know" was filler.
+- **Counting and timing.** [lib/measures.ts](lib/measures.ts) works these out from the time of each word. The AI only judges whether a "so", "like" or "you know" was filler.
 - **Who can see what.** [lib/interviews.ts](lib/interviews.ts) checks that an interview is yours, or that you're staff, before anything is read or changed. Someone else's interview looks the same as one that doesn't exist.
 - **Failing quietly.** [lib/ai/call.ts](lib/ai/call.ts) wraps every AI call: it logs the cost and time, retries once, then says so. If that happens mid-interview, your answer is kept and you can send it again.
 
@@ -52,7 +52,7 @@ scripts/      the setup command, and rerunning reports on old interviews
 tests/        unit tests, and full interviews in a real browser
 ```
 
-It's a Next.js app with a Postgres database and a private disk for recordings, all on Railway. Answers are transcribed with Deepgram's Nova-2 instead of the newer Nova-3, because Nova-3 dropped most of the "ums" when we compared them.
+It's a Next.js app with a Postgres database and a private disk for recordings, all on Railway. Answers are transcribed with Deepgram's Nova-2 instead of the newer Nova-3, because it hears more "ums": on 45 clips of real conversation it caught 66 of 70, and Nova-3 caught 55.
 
 ## Checking a change
 
@@ -65,6 +65,18 @@ npm run test:e2e
 ```
 
 The second one needs macOS, Chrome and Postgres. It holds whole interviews with a fake microphone and stand-in AI services, and covers the spec's acceptance checks. It can't tell you whether the real AI is any good, so finish with an interview of your own.
+
+Filler words get their own test, with a real voice and the real AI. Read eight lines aloud once, and the recordings stay on your computer:
+
+```bash
+npm run test:voice:record
+```
+
+Then, after any change to transcription or the report:
+
+```bash
+npm run test:voice
+```
 
 To try a new report prompt on old interviews, export them from Team view, edit [lib/ai/analyzer.ts](lib/ai/analyzer.ts), raise `REPORT_VERSION`, and run:
 

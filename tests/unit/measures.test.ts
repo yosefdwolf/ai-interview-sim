@@ -20,7 +20,7 @@ test("five ums count as five", () => {
 });
 
 test("stretched ums and uhs still count", () => {
-  assert.equal(findFillers(say("Ummm so uhh yes")).length, 2);
+  assert.equal(findFillers(say("Ummm so uhh yes")).filter((f) => f.certain).length, 2);
 });
 
 test("like, kind of and friends are left for the analyzer", () => {

@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { findFillers, locate, measure, textOf, type Range, type Word } from "../measures";
+import { findFillers, LIMITS, locate, measure, textOf, type Range, type Word } from "../measures";
 import type { AnsweredTurn, AnswerReport, ReportContent } from "../report-types";
 import { callAI } from "./call";
 import { askModel, REPORT_MODEL } from "./openai";
 
-export const REPORT_VERSION = "report-1";
+export const REPORT_VERSION = "report-2";
 
 const SYSTEM = `You are an interview coach reviewing a recorded behavioral interview for a student or early-career candidate. Be specific, honest and kind. Judge only what was said: the transcript carries no tone of voice. Write to the candidate as "you", in plain short sentences. No jargon, no filler praise.
 
@@ -24,7 +24,7 @@ const answerSchema = z.object({
   rambling: z.boolean(),
   ramblingWhy: z.string().describe("One sentence if rambling, otherwise empty"),
   ramblingQuote: z.string().describe("Exact words where it happens if rambling, otherwise empty"),
-  fillerIds: z.array(z.string()).describe("IDs from the candidates list that are fillers here"),
+  fillers: z.array(z.object({ id: z.string(), filler: z.boolean() })).describe("Every ID from this answer's possible fillers, each with a decision"),
 });
 
 const fix = z.object({
@@ -82,7 +82,12 @@ Review each answer above and return one entry per answer number.
 - situation, task, action, result: whether the answer itself contains each part. Action means what the candidate personally did. Result means what happened in the end.
 - A follow-up only needs to answer what it asked. Do not mark it down for leaving out parts already covered.
 - rambling: true only if the answer repeats a point, or wanders and never reaches a result or a clear answer. Long is not the same as rambling.
-- fillerIds: the marked words are fillers when removing them changes nothing. "I like databases" and "what kind of bug" are not fillers.`;
+- fillers: decide every possible filler, one at a time. Skip none. The candidate wants to hear their verbal habits, so it is a filler whenever the sentence means the same without it:
+  - "So" that opens an answer or a sentence, follows "and" or "um", or trails off at the end is a filler. "So" meaning "therefore", "so that" or "very" is not ("it rained, so we moved inside", "so helpful").
+  - "like" before a number, a description or an action is a filler ("there were like twelve", "I was like working"). It is not when it means enjoy, similar to, or as if ("I like kids", "looks like", "felt like he was ignored").
+  - "kind of" and "sort of" that soften are fillers ("it was kind of a mess"). Meaning "type of", they are not ("that kind of thing").
+  - "right", "well", "okay", "yeah", "you know" and "I mean" dropped in as a habit are fillers. They are not when they carry meaning ("the right answer", "it went well", "you know the rules") or simply mean yes.
+  - "actually" and "literally" are fillers unless they correct or contrast something.`;
   const schema = z.object({ answers: z.array(answerSchema) });
   const { answers } = await callAI(
     { interviewId, step: "report", promptVersion: REPORT_VERSION, model: REPORT_MODEL, input: { system: SYSTEM, prompt } },
@@ -101,7 +106,7 @@ Review each answer above and return one entry per answer number.
     const ramblingRange = a.rambling ? locate(turn.words, a.ramblingQuote) : null;
     const fillers = [
       ...findFillers(turn.words).filter((f) => f.certain).map((f) => f.range),
-      ...[...new Set(a.fillerIds)].map((id) => candidates.get(id)).filter((c) => c?.number === number).map((c) => c!.range),
+      ...[...new Set(a.fillers.filter((f) => f.filler).map((f) => f.id))].map((id) => candidates.get(id)).filter((c) => c?.number === number).map((c) => c!.range),
     ].sort((x, y) => x[0] - y[0]);
     return {
       turnId: turn.id,
@@ -139,7 +144,7 @@ export async function analyze(interviewId: string | undefined, role: string | nu
 Question: ${t.prompt}
 <answer>${t.transcript}</answer>
 Review: ${a.verdict}. ${a.note}${a.rambling.flagged ? ` Rambling: ${a.rambling.why}` : ""}
-Measured: ${m.fillerCount} fillers (${m.fillersPerMinute} a minute${m.fillersFlagged ? ", too many" : ""}), ${seconds(m.answerMs)} long${m.lengthFlag ? ` (too ${m.lengthFlag})` : ""}, ${seconds(m.timeToStartMs)} before starting${m.startFlagged ? " (slow)" : ""}, ${m.pauses.length} long pauses.`;
+Measured: ${m.fillerCount} fillers (${m.fillersPerMinute} a minute${m.fillersFlagged ? ", too many" : ""}), ${seconds(m.answerMs)} long${m.lengthFlag && !(m.lengthFlag === "short" && t.kind === "followup") ? ` (too ${m.lengthFlag})` : ""}, ${seconds(m.timeToStartMs)} before starting${m.startFlagged ? " (slow)" : ""}, ${m.pauses.length} long pauses, ${m.wordsPerMinute} words a minute${m.wordsPerMinute > LIMITS.fastWordsPerMinute ? " (fast)" : ""}.`;
     })
     .join("\n\n")}
 

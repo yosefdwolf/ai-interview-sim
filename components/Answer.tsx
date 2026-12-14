@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { clock } from "@/lib/format";
-import type { Range } from "@/lib/measures";
+import { LIMITS, type Range } from "@/lib/measures";
 import type { AnsweredTurn, AnswerReport } from "@/lib/report-types";
 import { Ribbon, RibbonKey } from "./Ribbon";
 
@@ -39,6 +39,7 @@ export function Answer({ turn, number, review, audio }: { turn: AnsweredTurn; nu
   }
 
   const fillers = review?.fillers ?? [];
+  const shortFollowUp = turn.kind === "followup" && m?.lengthFlag === "short" && review?.verdict !== "needs work";
   const seek = audio ? (s: number) => void playFrom(s) : undefined;
   return (
     <article className={`answer stack ${turn.kind === "followup" ? "follow" : ""}`} id={`answer-${number}`} aria-labelledby={`answer-${number}-title`}>
@@ -84,9 +85,9 @@ export function Answer({ turn, number, review, audio }: { turn: AnsweredTurn; nu
           </div>
           <div>
             <dt>Answer length</dt>
-            <dd className={m.lengthFlag ? "flag" : ""}>
+            <dd className={m.lengthFlag && !shortFollowUp ? "flag" : ""}>
               {clock(m.answerMs)}
-              <small>{m.lengthFlag === "short" ? "Under 30 seconds" : m.lengthFlag === "long" ? "Over 2 minutes" : "Good length"}</small>
+              <small>{shortFollowUp ? "Fine for a follow-up" : m.lengthFlag === "short" ? "Under 30 seconds" : m.lengthFlag === "long" ? "Over 2 minutes" : "Good length"}</small>
             </dd>
           </div>
           <div>
@@ -107,7 +108,7 @@ export function Answer({ turn, number, review, audio }: { turn: AnsweredTurn; nu
             <dt>Pauses and pace</dt>
             <dd>
               {m.pauses.length}
-              <small>over 3 sec, {m.wordsPerMinute} words a minute</small>
+              <small>over 3 sec, {m.wordsPerMinute} words a minute{m.wordsPerMinute > LIMITS.fastWordsPerMinute && ", fast"}</small>
             </dd>
           </div>
         </dl>

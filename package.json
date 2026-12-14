@@ -13,6 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/unit/*.test.ts",
     "test:e2e": "node --import tsx tests/e2e/run.mts",
+    "test:voice": "node --import tsx tests/voice/check.mts",
+    "test:voice:record": "node --import tsx tests/voice/record.mts",
     "reanalyze": "tsx scripts/reanalyze.ts",
     "demo": "node --import tsx tests/e2e/demo.mts"
   },
