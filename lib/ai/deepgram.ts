@@ -1,7 +1,13 @@
 import type { Word } from "../measures";
 import type { CallResult } from "./call";
 
-export const LISTEN_MODEL = "nova-3";
+/**
+ * Not the newest model, on purpose. On the same recordings nova-3 often drops every "um", even with
+ * filler_words on (0 of 5 in one test), while nova-2 kept 5 of 5. The filler count depends on it.
+ */
+export const LISTEN_MODEL = "nova-2";
+/** Live captions only help the speaker and start the follow-up early, so accuracy with words wins there. */
+const LIVE_MODEL = "nova-3";
 export const VOICE_MODEL = process.env.VOICE_MODEL || "aura-2-thalia-en";
 const PRICE = { filePerMinute: 0.0043, livePerMinute: 0.0048, speechPerChar: 0.03 / 1000 };
 
@@ -74,6 +80,6 @@ export async function captionAccess() {
     }),
   );
   const { access_token } = await res.json();
-  const params = new URLSearchParams({ ...LISTEN, interim_results: "true", encoding: "linear16", sample_rate: "16000", channels: "1" });
+  const params = new URLSearchParams({ ...LISTEN, model: LIVE_MODEL, interim_results: "true", encoding: "linear16", sample_rate: "16000", channels: "1" });
   return { token: access_token as string, url: `${base().replace(/^http/, "ws")}/v1/listen?${params}` };
 }

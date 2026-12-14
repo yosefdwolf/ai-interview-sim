@@ -32,7 +32,7 @@ Open `http://localhost:3000/auth/dev?email=team@demo.local`. In the demo the AI 
 | Site and API | Next.js on Railway | One project runs the site, database and disk |
 | Database, recordings | Railway Postgres and a private disk | Nothing has a public address |
 | Sign-in | Google, handled on our server | Roles come from a list of emails, checked on every request |
-| Speech | Deepgram Nova-3 and Aura-2 | Keeps "um" and "uh" in transcripts, and times every word |
+| Speech | Deepgram Nova-2 and Aura-2 | Keeps every "um" (the newer Nova-3 often drops them), and times every word |
 | Questions, follow-ups, report | OpenAI (GPT-6.2 Sol) | Set the model with an environment variable |
 
 **One turn.** The browser records the answer and streams a copy for live captions. On Done answering, the server saves the recording and transcribes it, and starts on the follow-up from the captions at the same time. The saved transcript always comes from the recording.

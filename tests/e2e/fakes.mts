@@ -95,6 +95,7 @@ export function startFakes(port: number, voice: Buffer) {
         res.writeHead(200, { "content-type": "audio/mpeg" });
         return res.end(voice);
       }
+      if (url.searchParams.get("model") === "nova-3") return json(400, { err: "nova-3 drops filler words" });
       if (!(await gate("listen", { bytes: body.length, type: req.headers["content-type"] }))) return;
       const w = words(control.answers.shift() ?? DEFAULT);
       return json(200, { metadata: { duration: (w.at(-1)?.end ?? 2) + 0.8 }, results: { channels: [{ alternatives: [{ transcript: "", words: w }] }] } });
