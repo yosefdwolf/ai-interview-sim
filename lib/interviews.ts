@@ -9,7 +9,7 @@ import { query, tx, type Query, type Row } from "./db";
 import { notFound, Problem } from "./http";
 import { norm, timing } from "./measures";
 import type { AnsweredTurn, ReportContent } from "./report-types";
-import { putAudio } from "./storage";
+import { eraseAudio, putAudio } from "./storage";
 
 export const DAILY_LIMIT = 3;
 const TZ = process.env.APP_TIMEZONE || "America/New_York";
@@ -213,6 +213,12 @@ export async function submitAnswer(
     return { done: true, status: "failed", failed: true, message: "We couldn't process your last answer, even after a second try." };
   }
 
+  const [gone] = await query("select 1 from interviews where id = $1 and audio_erased_at is not null", [id]);
+  if (gone) {
+    await eraseAudio(`${user.id}/${id}`);
+    throw notFound();
+  }
+
   if (!heard.words.some((w) => !["um", "uh", ""].includes(norm(w.t)))) {
     if (!p.ending) throw new Problem(422, "empty_answer", "We didn't catch any words in that answer. Please say it again.");
     await endInterview(user, id);
@@ -305,6 +311,7 @@ export async function interviewDetail(user: User, id: string) {
     startedAt: iso(i.started_at)!,
     endedAt: iso(i.ended_at),
     deletedAt: iso(i.deleted_at),
+    audioErased: !!i.audio_erased_at,
     reportStatus: i.report_status as "none" | "generating" | "ready" | "failed",
     turns: turns.filter((t) => t.answered_at).map(toAnswered),
     unanswered: turns.filter((t) => !t.answered_at).map((t) => t.prompt_text as string),
@@ -390,8 +397,16 @@ export async function rate(user: User, id: string, score: number, comment: strin
 
 // ---------------------------------------------------------------- history and team
 
-export async function removeFromHistory(user: User, id: string) {
+/** Deleting only hides an interview from its owner. Erasing also destroys the sound files, for everyone. */
+export async function removeFromHistory(user: User, id: string, erase = false) {
   await owned(user, id);
+  if (erase) {
+    // Marked first, so an answer still being saved knows to clean up after itself. If erasing fails,
+    // the interview stays in History and the user can try again.
+    await query("update interviews set audio_erased_at = now() where id = $1", [id]);
+    await eraseAudio(`${user.id}/${id}`);
+    await query("update turns set audio_path = null, audio_mime = null where interview_id = $1", [id]);
+  }
   await query(
     `update interviews set deleted_at = now(),
        status = case when status = 'in_progress' then 'ended_early' else status end,

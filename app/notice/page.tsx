@@ -19,7 +19,7 @@ export default async function Notice({ searchParams }: { searchParams: Promise<{
         <ul className="panel stack" style={{ paddingLeft: 42 }}>
           <li><b>Your voice and transcript are recorded and saved.</b></li>
           <li><b>The team and the instructor can read and hear them</b> to improve the product.</li>
-          <li><b>Deleting an interview only removes it from your History.</b> The team keeps its copy.</li>
+          <li><b>Deleting an interview only removes it from your History.</b> The team keeps its copy, unless you choose to erase your recordings too.</li>
         </ul>
         <p className="soft">So leave out anything you wouldn&rsquo;t want them to hear, such as other people&rsquo;s private details.</p>
         <AcceptNotice next={next} />

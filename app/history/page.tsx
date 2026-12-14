@@ -60,7 +60,7 @@ export default async function History() {
                 ))}
               </tbody>
             </table>
-            <p className="small soft" style={{ marginTop: 14 }}>Deleting removes an interview from this list. The team keeps its copy.</p>
+            <p className="small soft" style={{ marginTop: 14 }}>Deleting removes an interview from this list. The team keeps its copy, but you can choose to erase your recordings for good.</p>
           </>
         )}
       </div>

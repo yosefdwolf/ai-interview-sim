@@ -31,7 +31,7 @@ export default async function Privacy() {
         </ul>
         <p>Nothing is sold, and there are no ads or trackers. The only cookies are the ones that sign you in and keep you signed in.</p>
         <h2>Deleting</h2>
-        <p>Deleting an interview removes it from your History. The team and the instructor keep their copy, marked as deleted by you. To have your data erased completely, ask the team in the class Slack channel.</p>
+        <p>Deleting an interview removes it from your History. The team and the instructor keep their copy, marked as deleted by you. When you delete, you can also choose to erase your recordings for good, and then nobody can play them. The transcript and report stay. To have your data erased completely, ask the team in the class Slack channel.</p>
       </div>
     </Shell>
   );

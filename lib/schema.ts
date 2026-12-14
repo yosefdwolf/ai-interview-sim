@@ -1,5 +1,5 @@
 /** Bump SCHEMA_VERSION when SCHEMA changes. Every statement must be safe to run twice. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const SCHEMA = `
 create table if not exists schema_meta (version int not null);
@@ -30,6 +30,7 @@ create table if not exists interviews (
     check (report_status in ('none', 'generating', 'ready', 'failed')),
   report_started_at timestamptz
 );
+alter table interviews add column if not exists audio_erased_at timestamptz;
 create index if not exists interviews_user on interviews (user_id, started_at desc);
 
 create table if not exists turns (

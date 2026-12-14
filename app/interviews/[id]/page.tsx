@@ -45,6 +45,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
             {d.role ?? "No target role"} · {lengthName(d.length)} · <When iso={d.startedAt} /> · {STATUS[d.status]}
             {!d.mine && ` · ${d.user.name} (${d.user.email})`}
             {d.deletedAt && " · deleted by the user"}
+            {d.audioErased && " · recordings erased by the user"}
           </p>
         </div>
 
@@ -83,7 +84,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
             <Fixes report={d.report} />
           </>
         )}
-        {n > 0 && <Answers turns={d.turns} report={d.report} audio />}
+        {n > 0 && <Answers turns={d.turns} report={d.report} audio={!d.audioErased} />}
         {d.report && d.mine && !d.deletedAt && <Rating id={id} initial={d.rating} />}
         {d.report && d.mine && (
           <div className="row noprint">

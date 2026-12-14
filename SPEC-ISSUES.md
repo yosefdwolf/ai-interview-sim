@@ -94,7 +94,7 @@ The Team view mock-up shows 42 started, 35 completed and 3 failed. The other fou
 
 H3: after the user confirms a delete, "**nothing is erased**." A confirmed Delete button that keeps a person's voice recording is misleading, even with a notice on day one. Privacy laws such as GDPR and California's CCPA give people erasure rights where they apply. The honest word is Hide or Remove, or the button should do what it says.
 
-**We did:** kept the behavior because acceptance check 13 tests it. The confirmation says the team keeps a copy, and the Privacy page offers full erasure on request.
+**We did:** kept the behavior as the default, because acceptance check 13 tests it. The confirmation says the team keeps a copy and adds a choice to erase the recordings for good. The Privacy page offers full erasure on request.
 
 ### 14. Failed interviews are free, so failing is a loophole
 

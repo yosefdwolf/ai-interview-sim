@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /** Recordings are private files on a disk that outlives deploys. Railway sets the path when a volume is attached. */
@@ -17,6 +17,9 @@ export async function putAudio(key: string, data: Buffer) {
   await writeFile(`${file}.part`, data);
   await rename(`${file}.part`, file);
 }
+
+/** Deletes a folder of recordings. Fine to repeat. */
+export const eraseAudio = (key: string) => rm(path.join(/* turbopackIgnore: true */ folder(), key), { recursive: true, force: true });
 
 export async function getAudio(key: string): Promise<Buffer | null> {
   return readFile(path.join(/* turbopackIgnore: true */ folder(), key)).catch((e) => {

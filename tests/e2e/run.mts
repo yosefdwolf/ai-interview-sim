@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -395,6 +395,47 @@ try {
     const r = await fetch(`${SITE}/api/health`);
     assert.equal(r.status, 200, serverLog.slice(-400));
     assert.equal(await r.text(), '{"ok":true}');
+  });
+
+  await check("erasing on delete destroys the recordings for everyone, and keeps the rest", async () => {
+    const { page, id: user } = await person("uma@test.dev", { phone: true });
+    const sounds = () => readdirSync(`${tmp}/disk/recordings/${user}`, { recursive: true }).filter((f) => /\.\w+$/.test(String(f))).length;
+    const finish = async () => {
+      const id = await begin(page);
+      await yourTurn(page);
+      await page.waitForTimeout(1200);
+      await page.getByRole("button", { name: "End interview" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "End interview" }).click();
+      await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
+      return id;
+    };
+    const kept = await finish();
+    const erased = await finish();
+    assert.equal(sounds(), 2);
+    const turnOf = async (id: string) => (await db.query("select id, transcript, audio_path from turns where interview_id = $1 and answered_at is not null", [id])).rows[0];
+    const del = async (id: string, erase: boolean) => {
+      await page.goto(`/interviews/${id}`);
+      await page.getByRole("button", { name: "Delete this interview" }).click();
+      if (erase) {
+        await page.getByRole("checkbox").check();
+        await page.screenshot({ path: `${shots}/erase.png` });
+      }
+      await page.getByRole("dialog").getByRole("button", { name: erase ? "Delete and erase" : "Delete", exact: true }).click();
+      await page.waitForURL("**/history");
+    };
+    await del(kept, false);
+    assert.equal(sounds(), 2, "a plain delete keeps the team's copy");
+    await del(erased, true);
+    assert.equal(sounds(), 1, "erasing removes the file");
+    const t = await turnOf(erased);
+    assert.ok(t.transcript && !t.audio_path);
+    const prof = await person("vic@test.dev");
+    await db.query("update users set email = 'prof@test.dev', google_sub = 'prof2' where id = $1", [prof.id]);
+    assert.equal((await prof.page.request.get(`/api/turns/${t.id}/audio`)).status(), 404);
+    assert.equal((await prof.page.request.get(`/api/turns/${(await turnOf(kept)).id}/audio`)).status(), 200);
+    await prof.page.goto(`/interviews/${erased}`);
+    await prof.page.getByText("recordings erased by the user").waitFor();
+    assert.equal(await prof.page.getByRole("button", { name: "Play recording" }).count(), 0);
   });
 
   await check("a silent connection loss is noticed by the server", async () => {
