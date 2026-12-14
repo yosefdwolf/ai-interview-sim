@@ -8,7 +8,7 @@ import type { CallResult } from "./call";
 export const LISTEN_MODEL = "nova-2";
 /** Live captions only help the speaker and start the follow-up early, so accuracy with words wins there. */
 const LIVE_MODEL = "nova-3";
-export const VOICE_MODEL = process.env.VOICE_MODEL || "aura-2-thalia-en";
+export const VOICE_MODEL = process.env.VOICE_MODEL || "aura-2-hyperion-en";
 const PRICE = { filePerMinute: 0.0043, livePerMinute: 0.0048, speechPerChar: 0.03 / 1000 };
 
 const base = () => (process.env.DEEPGRAM_BASE_URL || "https://api.deepgram.com").replace(/\/$/, "");
@@ -54,16 +54,23 @@ export async function transcribe(audio: Buffer, mime: string, live: boolean, sig
   };
 }
 
-export async function speak(text: string, signal: AbortSignal): Promise<CallResult<Buffer>> {
+/** Returns as soon as the voice starts, so the browser can play it while the rest is still being made. */
+export async function speak(text: string, signal: AbortSignal): Promise<CallResult<ReadableStream<Uint8Array>>> {
+  const ctl = new AbortController();
+  const giveUp = () => ctl.abort(signal.reason);
+  signal.addEventListener("abort", giveUp);
+  const params = new URLSearchParams({ model: VOICE_MODEL, encoding: "linear16", sample_rate: "24000", container: "none", mip_opt_out: "true" });
   const res = await check(
-    await fetch(`${base()}/v1/speak?${new URLSearchParams({ model: VOICE_MODEL, encoding: "mp3", mip_opt_out: "true" })}`, {
+    await fetch(`${base()}/v1/speak?${params}`, {
       method: "POST",
       headers: { ...auth(), "content-type": "application/json" },
       body: JSON.stringify({ text }),
-      signal,
+      signal: ctl.signal,
     }),
   );
-  return { value: Buffer.from(await res.arrayBuffer()), costUsd: text.length * PRICE.speechPerChar };
+  signal.removeEventListener("abort", giveUp); // the time limit is for starting, not for finishing
+  if (!res.body) throw new Error("Deepgram sent no audio");
+  return { value: res.body, costUsd: text.length * PRICE.speechPerChar };
 }
 
 /**

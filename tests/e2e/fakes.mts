@@ -92,8 +92,15 @@ export function startFakes(port: number, voice: Buffer) {
       if (url.searchParams.get("mip_opt_out") !== "true") return json(400, { err: "privacy flag missing" });
       if (url.pathname === "/v1/speak") {
         if (!(await gate("speak", JSON.parse(body.toString())))) return;
-        res.writeHead(200, { "content-type": "audio/mpeg" });
-        return res.end(voice);
+        if (url.searchParams.get("encoding") !== "linear16" || url.searchParams.get("container") !== "none") return json(400, { err: "the page plays raw samples" });
+        // In uneven pieces with gaps, the way a real voice arrives.
+        res.writeHead(200, { "content-type": "audio/l16" });
+        const samples = voice.subarray(voice.indexOf("data") + 8);
+        for (let i = 0; i < samples.length; i += 7001) {
+          res.write(samples.subarray(i, i + 7001));
+          await new Promise((r) => setTimeout(r, 30));
+        }
+        return res.end();
       }
       if (url.searchParams.get("model") === "nova-3") return json(400, { err: "nova-3 drops filler words" });
       if (!(await gate("listen", { bytes: body.length, type: req.headers["content-type"] }))) return;

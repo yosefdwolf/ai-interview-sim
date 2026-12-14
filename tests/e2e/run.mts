@@ -31,13 +31,13 @@ const env = {
   AUDIO_DIR: `${tmp}/disk`, GOOGLE_CLIENT_ID: "test-google", GOOGLE_CLIENT_SECRET: "test-google-secret",
 } as NodeJS.ProcessEnv;
 
-const sound = (text: string, name: string) => {
+const sound = (text: string, name: string, rate = 44100) => {
   const f = path.join(tmp, name);
-  execFileSync("say", ["-o", f, "--file-format=WAVE", "--data-format=LEI16@44100", text]);
+  execFileSync("say", ["-o", f, "--file-format=WAVE", `--data-format=LEI16@${rate}`, text]);
   return f;
 };
 const mic = sound("So last year I worked with Marguerite on a library app, and we had thirty seven bugs to fix before the launch, and I wrote a script.", "mic.wav");
-const voice = readFileSync(sound("Tell me more.", "voice.wav"));
+const voice = readFileSync(sound("Tell me more.", "voice.wav", 24000));
 
 execFileSync("initdb", ["-D", `${tmp}/pg`, "-U", "postgres", "-A", "trust"], { stdio: "ignore" });
 const postgres = spawn("postgres", ["-D", `${tmp}/pg`, "-p", String(PG), "-k", "", "-h", "127.0.0.1"], { stdio: "ignore", env: { ...process.env, LC_ALL: "C" } });
@@ -86,12 +86,12 @@ async function begin(page: Page, role = "") {
   await page.waitForURL(/\/interview\//);
   return page.url().split("/").pop()!;
 }
-const yourTurn = (page: Page) => page.getByText(/^Your turn/).waitFor();
+const yourTurn = (page: Page) => page.getByText(/^Your turn\. /).waitFor();
 async function answer(page: Page, ms = 1500) {
   await yourTurn(page);
   await page.waitForTimeout(ms);
   await page.getByRole("button", { name: "Done answering" }).click();
-  await page.getByText(/^Your turn/).waitFor({ state: "detached" });
+  await page.getByText(/^Your turn\. /).waitFor({ state: "detached" });
 }
 
 let passed = 0, failed = 0;
@@ -286,19 +286,31 @@ try {
     await page.getByText("You mentioned Marguerite").waitFor();
   });
 
-  await check("one AI failure is retried; two save the interview as failed", async () => {
+  await check("an AI failure is retried, then the answer can be sent again, then the interview fails", async () => {
     const { page } = await person("hal@test.dev");
     const id = await begin(page);
     control.fail.listen = 1;
     await answer(page);
     await page.getByText("You mentioned Marguerite").waitFor();
+    // A short outage: both tries fail, the answer is kept, and sending it again carries on.
     control.fail.followup = 2;
     await answer(page);
+    await page.getByText("Your answer is safe").waitFor();
+    await shot(page, "send-again");
+    await page.getByRole("button", { name: "Send my answer again" }).click();
+    await page.getByText("Your answer is safe").waitFor({ state: "detached" });
+    await yourTurn(page);
+    assert.equal((await db.query("select count(*)::int as n from turns where interview_id = $1", [id])).rows[0].n, 3, "one follow-up, not two");
+    // A longer one.
+    control.fail.listen = 4;
+    await answer(page);
+    await page.getByText("Your answer is safe").waitFor();
+    await page.getByRole("button", { name: "Send my answer again" }).click();
     await page.getByText("saved as failed").waitFor();
     await shot(page, "failed");
     const { rows } = await db.query("select status from interviews where id = $1", [id]);
     assert.equal(rows[0].status, "failed");
-    assert.equal((await db.query("select count(*)::int as n from ai_calls where interview_id = $1 and error is not null", [id])).rows[0].n, 3);
+    assert.equal((await db.query("select count(*)::int as n from ai_calls where interview_id = $1 and error is not null", [id])).rows[0].n, 7);
     await page.getByRole("link", { name: "See a report on" }).click();
     await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
     assert.equal(await page.locator("article.answer").count(), 2, "the answer that was captured is kept");
@@ -476,6 +488,7 @@ try {
     assert.equal((await post({ length: 4 })).status(), 400);
     assert.equal((await post({ length: 3, role: "x".repeat(81) })).status(), 400);
     assert.equal((await post({ length: 3 }, { origin: "https://evil.example" })).status(), 403);
+    assert.equal((await post({ length: 3 }, { origin: "null" })).status(), 403);
     assert.equal((await page.goto("/interviews/not-an-id"))!.status(), 404);
     assert.equal((await page.goto("/nowhere"))!.status(), 404);
     await page.goto("/signin?next=//evil.example");

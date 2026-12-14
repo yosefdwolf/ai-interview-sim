@@ -27,6 +27,7 @@ export default async function Team() {
           <div><dt>Completed</dt><dd>{s.completed}</dd></div>
           <div><dt>Ended early</dt><dd>{s.ended_early}</dd></div>
           <div><dt>Failed</dt><dd>{s.failed}</dd></div>
+          {s.in_progress > 0 && <div><dt>In progress</dt><dd>{s.in_progress}</dd></div>}
           <div><dt>Report rating</dt><dd>{s.rating ? `${s.rating.toFixed(1)} of 5` : "–"}</dd></div>
           <div><dt>Average AI cost</dt><dd>{s.started ? `$${(s.cost / s.started).toFixed(2)}` : "–"}</dd></div>
         </dl>

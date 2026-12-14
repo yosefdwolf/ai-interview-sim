@@ -9,25 +9,7 @@ About 30 minutes. One command asks for each key, checks that it works, and sends
 | Deepgram | Interviewer's voice, live captions, transcription | $200 free credit, no card |
 | OpenAI | Questions, follow-ups, reports | Pay as you go; add about $10 |
 
-## 1. Google sign-in
-
-1. Open [Google Cloud Console](https://console.cloud.google.com), create a project, and go to **APIs & Services**.
-2. Set up the consent screen: user type **External**, app name "Interview Simulator", your email. Privacy page: `https://YOUR-SITE/privacy`. The only scopes needed are `openid`, `email` and `profile`.
-3. **Publish the app** (Audience > Publish app). If you skip this, only test users you list by hand can sign in, and your reviewers will be locked out.
-4. **Credentials > Create credentials > OAuth client ID > Web application**. Add these redirect URIs, exactly:
-   - `https://YOUR-SITE/auth/callback`
-   - `http://localhost:3000/auth/callback`
-5. Keep the client ID and client secret for step 5.
-
-## 2. Deepgram
-
-Sign up at [console.deepgram.com](https://console.deepgram.com), then **API Keys > Create**. Choose the **Member** role: lower roles can't issue the short-lived tokens that live captions use.
-
-## 3. OpenAI
-
-At [platform.openai.com](https://platform.openai.com), add credit under **Billing**, set a monthly budget, then create a key under **API keys**. A ChatGPT subscription does not include API credit.
-
-## 4. Railway
+## 1. Railway
 
 1. At [railway.com](https://railway.com), create a project from the GitHub repository, then add a **Postgres** database to the same project.
 2. Install the command line tool:
@@ -36,7 +18,7 @@ At [platform.openai.com](https://platform.openai.com), add credit under **Billin
    brew install railway
    ```
 
-3. Sign in and link this folder. Choose the project, then the site's service (not Postgres):
+3. Sign in and link this folder. Choose the project, then the site's service (not Postgres). The site won't work yet, because it has no keys:
 
    ```bash
    railway login
@@ -63,6 +45,24 @@ At [platform.openai.com](https://platform.openai.com), add credit under **Billin
 ```bash
 railway variable set APP_URL=https://interview.example.com
 ```
+
+## 2. Google sign-in
+
+1. Open [Google Cloud Console](https://console.cloud.google.com), create a project, and go to **APIs & Services**.
+2. Set up the consent screen: user type **External**, app name "Interview Simulator", your email. Privacy page: `https://YOUR-SITE/privacy`, where YOUR-SITE is the address from step 1. The only scopes needed are `openid`, `email` and `profile`.
+3. **Publish the app** (Audience > Publish app). If you skip this, only test users you list by hand can sign in, and your reviewers will be locked out.
+4. **Credentials > Create credentials > OAuth client ID > Web application**. Add these redirect URIs, exactly:
+   - `https://YOUR-SITE/auth/callback`
+   - `http://localhost:3000/auth/callback`
+5. Keep the client ID and client secret for step 5.
+
+## 3. Deepgram
+
+Sign up at [console.deepgram.com](https://console.deepgram.com), then **API Keys > Create**. Choose the **Member** role: lower roles can't issue the short-lived tokens that live captions use.
+
+## 4. OpenAI
+
+At [platform.openai.com](https://platform.openai.com), add credit under **Billing**, set a monthly budget, then create a key under **API keys**. A ChatGPT subscription does not include API credit.
 
 ## 5. Enter the keys
 
@@ -105,6 +105,12 @@ The site creates its own tables. There is no SQL to run.
 3. Check the report: a follow-up used the name, and the filler count is 4 to 6.
 4. Do the same on a phone.
 5. Open Team view with a team account, and look at the AI call log for errors and slow calls.
+
+**Want a different interviewer?** Pick an English voice from [Deepgram's list](https://developers.deepgram.com/docs/tts-models) and set it:
+
+```bash
+railway variable set VOICE_MODEL=aura-2-vesta-en
+```
 
 **Too slow or too expensive?** `gpt-6-luna` costs a twentieth as much, with weaker feedback. Try it on the interviewer first:
 

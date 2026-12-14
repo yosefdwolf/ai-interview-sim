@@ -50,7 +50,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
         </div>
 
         {d.status === "failed" && (
-          <p className="notice bad">This interview stopped because of a problem on our side: {d.endReason?.toLowerCase()}. It doesn&rsquo;t count toward the daily limit.</p>
+          <p className="notice bad">This interview stopped because of a problem on our side: {d.endReason?.replace(/^\w/, (c) => c.toLowerCase())}. It doesn&rsquo;t count toward the daily limit.</p>
         )}
         {resumable && (
           <div className="notice warn stack">
@@ -89,7 +89,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
         {d.report && d.mine && (
           <div className="row noprint">
             <Link className="btn" href="/setup">Practice again</Link>
-            <span className="soft">Work on the first fix: {d.report.fixes[0].title.toLowerCase()}.</span>
+            <span className="soft">Work on the first fix: {d.report.fixes[0].title.replace(/^\w(?=[a-z])/, (c) => c.toLowerCase())}.</span>
           </div>
         )}
 

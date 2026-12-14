@@ -18,5 +18,6 @@ export const POST = api(async (req, user, { id }) => {
     mime,
     liveTranscript: String(form.get("liveTranscript") ?? "").slice(0, 8000),
     ending: form.get("ending") === "1",
+    again: form.get("again") === "1",
   });
 });

@@ -32,7 +32,7 @@ export function api(fn: (req: Request, user: User, params: Record<string, string
       if (req.method !== "GET") {
         const origin = req.headers.get("origin");
         const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-        if (origin && new URL(origin).host !== host) throw new Problem(403, "origin", "Request blocked.");
+        if (origin && (!URL.canParse(origin) || new URL(origin).host !== host)) throw new Problem(403, "origin", "Request blocked.");
       }
       const params = (await ctx.params) ?? {}; // undefined on routes with no [id]
       if (params.id && !isUuid(params.id)) throw notFound();
@@ -53,5 +53,6 @@ export function api(fn: (req: Request, user: User, params: Record<string, string
 export async function jsonBody(req: Request): Promise<Record<string, unknown>> {
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object" || Array.isArray(b)) throw new Problem(400, "bad_request", "That request wasn't valid.");
-  return b as Record<string, unknown>;
+  // Postgres text cannot hold NUL characters.
+  return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === "string" ? v.replaceAll("\0", "") : v]));
 }

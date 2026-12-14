@@ -47,6 +47,8 @@ export async function callAI<T>(
       last = e;
       const message = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
       await log(info, started, { error: message.slice(0, 1000) });
+      // A network blip fails in milliseconds. Trying again that soon would meet the same blip.
+      if (attempt === 1) await new Promise((r) => setTimeout(r, Math.max(0, 1200 - (Date.now() - started))));
     }
   }
   throw last;

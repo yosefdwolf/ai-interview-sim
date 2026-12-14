@@ -45,7 +45,7 @@ export function InterviewRoom({ initial }: { initial: State }) {
   const take = useRef<Take | null>(null);
   const caps = useRef<Captions | null>(null);
   const timer = useRef<ReturnType<typeof setInterval>>(undefined);
-  const unsent = useRef<{ blob: Blob; live: string; ending: boolean; turnId: string } | null>(null);
+  const unsent = useRef<{ blob: Blob; live: string; ending: boolean; turnId: string; again?: boolean } | null>(null);
   const round = useRef(0); // goes up whenever the current question is replaced, so stale callbacks stop
   const liveBox = useRef<HTMLDivElement>(null);
 
@@ -142,6 +142,7 @@ export function InterviewRoom({ initial }: { initial: State }) {
       form.set("turnId", u.turnId);
       form.set("liveTranscript", u.live);
       if (u.ending) form.set("ending", "1");
+      if (u.again) form.set("again", "1");
       const r = await call<AnswerResult>(`${path}/answers`, { form, timeoutMs: 80_000 });
       unsent.current = null;
       if (r.done) {
@@ -167,6 +168,7 @@ export function InterviewRoom({ initial }: { initial: State }) {
         setNotice(err.message);
         return listen();
       }
+      u.again ||= err.code === "try_again" || err.code === "busy";
       setNotice(err.message);
       setPhase("unsent");
     } finally {

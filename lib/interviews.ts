@@ -80,7 +80,7 @@ export async function startInterview(user: User, role: string | null, length: 3 
   }
   await tx(async (q) => {
     await q("update interviews set questions = $2::jsonb, last_seen_at = now() where id = $1", [id, JSON.stringify(questions)]);
-    await ask(q, id, 0, 0, "question", `Thanks for coming in today. Let's get started. ${questions[0]}`);
+    await ask(q, id, 0, 0, "question", `Hi, thanks for coming in. Let's get started. ${questions[0]}`);
   });
   return { id };
 }
@@ -153,7 +153,7 @@ export async function endInterview(user: User, id: string) {
   );
 }
 
-const BRIDGES = ["Thank you. Let's move on.", "Okay, that's clear. Next question.", "Thanks for walking me through that.", "Understood. Here's another one."];
+const BRIDGES = ["Alright, thanks. Next one.", "Okay, got it. Let's switch gears.", "Thanks, that helps. Here's another one.", "Alright. Something a little different."];
 
 export type AnswerResult =
   | { done: false; turn: OpenTurn }
@@ -162,7 +162,7 @@ export type AnswerResult =
 export async function submitAnswer(
   user: User,
   id: string,
-  p: { turnId: string; audio: Buffer; mime: string; liveTranscript: string; ending: boolean },
+  p: { turnId: string; audio: Buffer; mime: string; liveTranscript: string; ending: boolean; again: boolean },
 ): Promise<AnswerResult> {
   const interview = await owned(user, id);
   const turns = await turnsOf(id);
@@ -173,7 +173,11 @@ export async function submitAnswer(
   if (turn.answered_at) {
     const open = turns.find((t) => !t.answered_at);
     if (open && interview.status === "in_progress") return { done: false, turn: openTurn(open) };
-    return { done: true, status: interview.status };
+    if (interview.status !== "in_progress" || p.ending) {
+      if (p.ending) await endInterview(user, id);
+      return { done: true, status: p.ending ? "ended_early" : interview.status };
+    }
+    if (!p.again) throw new Problem(409, "busy", "That answer is already being saved. Give it a moment, then send it again.");
   }
   // The connection may have dropped long enough to be marked lost. The answer still counts.
   if (interview.status !== "in_progress") await resume(user, id);
@@ -191,49 +195,60 @@ export async function submitAnswer(
   // The live captions are good enough to start on the follow-up while the recording is saved and
   // transcribed properly, which keeps the wait under five seconds.
   const live = p.liveTranscript.trim();
-  const early = needsFollowUp && live.split(/\s+/).length >= 8 ? nextFollowUp(live) : null;
+  const early = needsFollowUp && !turn.answered_at && live.split(/\s+/).length >= 8 ? nextFollowUp(live) : null;
   early?.catch(() => {}); // handled below
 
-  const ext = p.mime.includes("mp4") ? "m4a" : p.mime.includes("ogg") ? "ogg" : p.mime.includes("wav") ? "wav" : "webm";
-  const path = `${user.id}/${id}/${turn.id}.${ext}`;
-  let heard: Transcription;
-  try {
-    [heard] = await Promise.all([
-      callAI(
-        { interviewId: id, turnId: turn.id, step: "transcription", promptVersion: "transcribe-1", model: LISTEN_MODEL, input: { audio: path, mime: p.mime, bytes: p.audio.length } },
-        (signal) => transcribe(p.audio, p.mime, !!live, signal),
-        { timeoutMs: 15_000 },
-      ),
-      putAudio(path, p.audio).catch(() => putAudio(path, p.audio)),
-    ]);
-  } catch (e) {
-    console.error("saving an answer failed:", e);
-    await early?.catch(() => {});
-    await fail(id, "An answer could not be transcribed or saved");
-    return { done: true, status: "failed", failed: true, message: "We couldn't process your last answer, even after a second try." };
-  }
+  /** The first time, the person still has the recording and can send it again. The second time it's over. */
+  const giveUp = async (reason: string, message: string): Promise<AnswerResult> => {
+    if (!p.again) throw new Problem(503, "try_again", "We lost the connection to the AI for a moment. Your answer is safe. Send it again to carry on.");
+    await fail(id, reason);
+    return { done: true, status: "failed", failed: true, message };
+  };
 
-  const [gone] = await query("select 1 from interviews where id = $1 and audio_erased_at is not null", [id]);
-  if (gone) {
-    await eraseAudio(`${user.id}/${id}`);
-    throw notFound();
-  }
+  let answer: string = turn.transcript ?? "";
+  // Already saved when an earlier try got this far and only the follow-up failed.
+  if (!turn.answered_at) {
+    const ext = p.mime.includes("mp4") ? "m4a" : p.mime.includes("ogg") ? "ogg" : p.mime.includes("wav") ? "wav" : "webm";
+    const path = `${user.id}/${id}/${turn.id}.${ext}`;
+    let heard: Transcription;
+    try {
+      [heard] = await Promise.all([
+        callAI(
+          { interviewId: id, turnId: turn.id, step: "transcription", promptVersion: "transcribe-1", model: LISTEN_MODEL, input: { audio: path, mime: p.mime, bytes: p.audio.length } },
+          (signal) => transcribe(p.audio, p.mime, !!live, signal),
+          { timeoutMs: 15_000 },
+        ),
+        putAudio(path, p.audio).catch(() => putAudio(path, p.audio)),
+      ]);
+    } catch (e) {
+      console.error("saving an answer failed:", e);
+      await early?.catch(() => {});
+      return giveUp("An answer could not be transcribed or saved", "We couldn't process your last answer, even after several tries.");
+    }
 
-  if (!heard.words.some((w) => !["um", "uh", ""].includes(norm(w.t)))) {
-    if (!p.ending) throw new Problem(422, "empty_answer", "We didn't catch any words in that answer. Please say it again.");
-    await endInterview(user, id);
-    return { done: true, status: "ended_early" };
-  }
+    const [gone] = await query("select 1 from interviews where id = $1 and audio_erased_at is not null", [id]);
+    if (gone) {
+      await eraseAudio(`${user.id}/${id}`);
+      throw notFound();
+    }
 
-  const t = timing(heard.words, heard.audioMs);
-  // Guarded by answered_at, so two copies of the same request cannot both save.
-  const saved = await query(
-    `update turns set transcript = $2, words = $3::jsonb, audio_path = $4, audio_mime = $5, audio_ms = $6,
-       time_to_start_ms = $7, answer_ms = $8, answered_at = now()
-     where id = $1 and answered_at is null returning id`,
-    [turn.id, heard.transcript, JSON.stringify(heard.words), path, p.mime, heard.audioMs, t.timeToStartMs, t.answerMs],
-  );
-  if (!saved.length) throw new Problem(409, "busy", "That answer is already being saved. Give it a moment.");
+    if (!heard.words.some((w) => !["um", "uh", ""].includes(norm(w.t)))) {
+      if (!p.ending) throw new Problem(422, "empty_answer", "We didn't catch any words in that answer. Please say it again.");
+      await endInterview(user, id);
+      return { done: true, status: "ended_early" };
+    }
+
+    const t = timing(heard.words, heard.audioMs);
+    // Guarded by answered_at, so two copies of the same request cannot both save.
+    const saved = await query(
+      `update turns set transcript = $2, words = $3::jsonb, audio_path = $4, audio_mime = $5, audio_ms = $6,
+         time_to_start_ms = $7, answer_ms = $8, answered_at = now()
+       where id = $1 and answered_at is null returning id`,
+      [turn.id, heard.transcript, JSON.stringify(heard.words), path, p.mime, heard.audioMs, t.timeToStartMs, t.answerMs],
+    );
+    if (!saved.length) throw new Problem(409, "busy", "That answer is already being saved. Give it a moment, then send it again.");
+    answer = heard.transcript;
+  }
 
   if (p.ending) {
     await endInterview(user, id);
@@ -243,11 +258,10 @@ export async function submitAnswer(
   let text: string | null = null;
   if (needsFollowUp) {
     try {
-      text = await (early ?? nextFollowUp(heard.transcript));
+      text = await (early ?? nextFollowUp(answer));
     } catch (e) {
       console.error("follow-up failed:", e);
-      await fail(id, "The AI interviewer stopped responding");
-      return { done: true, status: "failed", failed: true, message: "The AI interviewer stopped responding, even after a second try." };
+      return giveUp("The AI interviewer stopped responding", "The AI interviewer stopped responding, even after several tries.");
     }
   }
 
@@ -255,6 +269,9 @@ export async function submitAnswer(
     // The user may have ended the interview from another tab while this was running.
     const [now] = await q("select status from interviews where id = $1 for update", [id]);
     if (now.status !== "in_progress") return { done: true, status: now.status };
+    // Another copy of this request may have got here first.
+    const [already] = await q("select * from turns where interview_id = $1 and position = $2", [id, turn.position + 1]);
+    if (already) return { done: false, turn: openTurn(already) };
     if (text) return { done: false, turn: await ask(q, id, turn.position + 1, turn.question_index, "followup", text) };
     if (!lastQuestion) {
       const next = turn.question_index + 1;

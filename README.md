@@ -22,15 +22,15 @@ To run the real thing, with your own keys or your own copy online, follow [SETUP
 ## What happens to one answer
 
 1. **You talk.** The browser records, and streams a copy to Deepgram for the live captions.
-2. **You click Done answering.** Two things start at once: the recording is saved and transcribed again, carefully, while OpenAI writes the follow-up from the captions. That overlap is why the next question comes quickly.
+2. **You click Done answering.** Two things start at once: the recording is saved and transcribed again, carefully, while OpenAI writes the follow-up from the captions. The interviewer's voice also starts playing while the rest of it is still being made. Both are why the next question comes quickly.
 3. **The interview ends.** OpenAI reviews each question with its follow-ups, all at the same time. A last call reads those reviews and picks the three fixes.
-4. **The server checks the work.** A quote that isn't in your transcript is never shown.
+4. **The server checks the work.** The quote beside each answer must match your transcript word for word. If it doesn't, the server picks a real line instead.
 
 ## What the AI is not trusted with
 
 - **Counting and timing.** [lib/measures.ts](lib/measures.ts) works these out from the time of each word. The AI only judges whether a "like" or "you know" was filler.
-- **Who can see what.** [lib/interviews.ts](lib/interviews.ts) holds the one ownership check every read goes through. Someone else's interview looks the same as one that doesn't exist.
-- **Failing quietly.** [lib/ai/call.ts](lib/ai/call.ts) wraps every AI call: it logs the cost and time, retries once, then reports the failure.
+- **Who can see what.** [lib/interviews.ts](lib/interviews.ts) checks that an interview is yours, or that you're staff, before anything is read or changed. Someone else's interview looks the same as one that doesn't exist.
+- **Failing quietly.** [lib/ai/call.ts](lib/ai/call.ts) wraps every AI call: it logs the cost and time, retries once, then says so. If that happens mid-interview, your answer is kept and you can send it again.
 
 ## What we added to the spec
 

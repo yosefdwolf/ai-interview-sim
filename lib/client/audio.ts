@@ -81,25 +81,94 @@ export interface Playing {
   stop(): void;
 }
 
-async function playMp3(data: ArrayBuffer): Promise<Playing> {
+const VOICE_RATE = 24_000;
+
+/** Plays 16-bit samples as they arrive. Resolves once there is something to hear. */
+async function playStream(body: ReadableStream<Uint8Array>): Promise<Playing> {
   const c = await unlock();
-  const audio = await c.decodeAudioData(data);
-  const node = c.createBufferSource();
-  node.buffer = audio;
-  node.connect(c.destination);
+  const reader = body.getReader();
+  const nodes = new Set<AudioBufferSourceNode>();
   let finish = () => {};
   const done = new Promise<void>((r) => (finish = r));
-  node.onended = () => finish();
-  // If the context is suspended mid-sentence (a phone call, a locked screen) onended never fires.
-  const guard = setTimeout(finish, audio.duration * 1000 + 3000);
-  void done.then(() => clearTimeout(guard));
-  node.start();
+  let guard: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  let next = 0; // when the next piece should start, on the audio clock
+  const step = VOICE_RATE / c.sampleRate;
+  let held = new Int16Array(0); // samples waiting to be scheduled
+  let odd: number | null = null; // half a sample, when a piece of the download ends mid-sample
+  let from = 0; // position inside `held`, kept between pieces so the joins are silent
+
+  const take = (bytes: Uint8Array) => {
+    const all = odd === null ? bytes : new Uint8Array([odd, ...bytes]);
+    odd = all.length % 2 ? all[all.length - 1] : null;
+    const view = new DataView(all.buffer, all.byteOffset, all.length - (all.length % 2));
+    const joined = new Int16Array(held.length + view.byteLength / 2);
+    joined.set(held);
+    for (let i = 0; i < view.byteLength; i += 2) joined[held.length + i / 2] = view.getInt16(i, true);
+    held = joined;
+  };
+  const schedule = () => {
+    const count = Math.floor((held.length - 1 - from) / step);
+    if (count < 1) return;
+    const buffer = c.createBuffer(1, count, c.sampleRate);
+    const out = buffer.getChannelData(0);
+    for (let i = 0; i < count; i++) {
+      const at = from + i * step;
+      const k = Math.floor(at);
+      out[i] = (held[k] + (held[k + 1] - held[k]) * (at - k)) / 32768;
+    }
+    const used = from + count * step;
+    held = held.slice(Math.floor(used));
+    from = used - Math.floor(used);
+    const node = c.createBufferSource();
+    node.buffer = buffer;
+    node.connect(c.destination);
+    node.onended = () => nodes.delete(node);
+    nodes.add(node);
+    next = Math.max(next, c.currentTime + 0.06);
+    node.start(next);
+    next += count / c.sampleRate;
+  };
+  /** Waits for a piece of the download, but never forever. */
+  const read = () =>
+    Promise.race([reader.read(), new Promise<never>((_, no) => setTimeout(() => no(new Error("the voice stalled")), 8000))]);
+
+  // A third of a second in hand covers ordinary hiccups in the connection.
+  let ended = false;
+  while (!ended && held.length < VOICE_RATE / 3) {
+    const r = await read();
+    if (r.value) take(r.value);
+    ended = r.done;
+  }
+  if (held.length < VOICE_RATE / 10) throw new Error("no voice arrived");
+  schedule();
+
+  void (async () => {
+    try {
+      while (!ended && !stopped) {
+        const r = await read();
+        if (r.value) take(r.value);
+        ended = r.done;
+        if (!stopped && (ended || held.length > VOICE_RATE / 8)) schedule();
+      }
+    } catch {
+      void reader.cancel().catch(() => {}); // the rest of the question is on the screen
+    }
+    // Timed rather than waiting for onended, which never fires if a phone call or lock suspends audio.
+    if (!stopped) guard = setTimeout(finish, Math.max(0, next - c.currentTime) * 1000 + 80);
+  })();
+
   return {
     done,
     stop() {
-      try {
-        node.stop();
-      } catch {}
+      stopped = true;
+      clearTimeout(guard);
+      void reader.cancel().catch(() => {});
+      nodes.forEach((n) => {
+        try {
+          n.stop();
+        } catch {}
+      });
       finish();
     },
   };
@@ -128,9 +197,11 @@ function deviceVoice(text: string): Playing | null {
 /** The interviewer's voice, or the device's own voice if that fails. Null means text only. */
 export async function say(turnId: string, text: string): Promise<Playing | null> {
   try {
-    const res = await fetch(`/api/turns/${turnId}/speech`, { signal: AbortSignal.timeout(9000) });
-    if (!res.ok) throw new Error(String(res.status));
-    return await playMp3(await res.arrayBuffer());
+    const ctl = new AbortController();
+    const late = setTimeout(() => ctl.abort(), 12_000);
+    const res = await fetch(`/api/turns/${turnId}/speech`, { signal: ctl.signal }).finally(() => clearTimeout(late));
+    if (!res.ok || !res.body) throw new Error(String(res.status));
+    return await playStream(res.body);
   } catch {
     return deviceVoice(text);
   }

@@ -5,10 +5,11 @@ import { promptToSpeak } from "@/lib/interviews";
 
 export const GET = api(async (_req, user, { id }) => {
   const { text, interviewId } = await promptToSpeak(user, id);
-  const mp3 = await callAI(
-    { interviewId, turnId: id, step: "speech", promptVersion: "speech-1", model: VOICE_MODEL, input: { text } },
+  const voice = await callAI(
+    { interviewId, turnId: id, step: "speech", promptVersion: "speech-2", model: VOICE_MODEL, input: { text } },
     (signal) => speak(text, signal),
-    { timeoutMs: 5000, describe: (b) => ({ bytes: b.length }) },
+    { timeoutMs: 4000, describe: () => "started" },
   );
-  return new Response(new Uint8Array(mp3), { headers: { "content-type": "audio/mpeg", "cache-control": "private, max-age=3600" } });
+  // Raw 16-bit samples, 24,000 a second. No buffering on the way, or streaming would be pointless.
+  return new Response(voice, { headers: { "content-type": "audio/pcm", "cache-control": "no-store", "x-accel-buffering": "no" } });
 });

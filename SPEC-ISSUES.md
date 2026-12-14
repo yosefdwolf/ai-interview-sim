@@ -84,7 +84,7 @@ The six are sign-in, setup, interview, report, history and team view. The spec a
 
 The Team view mock-up shows 42 started, 35 completed and 3 failed. The other four are nowhere. T3 asks for started, completed and failed, and forgets "ended early", a status the spec defines itself.
 
-**We did:** added Ended early.
+**We did:** added Ended early, and In progress when there are any, so the numbers add up.
 
 ---
 
@@ -269,4 +269,4 @@ A5 defines "three roles." Team and Instructor have the same permissions everywhe
 - Check 6 accepts a count of 4 for five spoken "um"s, so a tool that is 20% wrong passes.
 - I4 (5 seconds), I6 (time limit), T3 (summary) and the report's Retry button have no check at all, though v1 is "done when every check below passes."
 
-**We did:** automated tests for the checks, plus the cases above that have none.
+**We did:** automated tests for the checks, and for the report's Retry button. Whether the wait is under five seconds can only be judged with the real AI, so that stays a manual step in SETUP.md.
