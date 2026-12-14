@@ -20,7 +20,7 @@ async function setup(dir: string, lines: string[], args: string[] = []) {
   writeFileSync(`${dir}/railway`, `#!/bin/sh
 case "$1" in
   --version) echo 5;;
-  status) echo "Project: demo";;
+  status) printf "Project:  demo\n\nLinked service\n\nmy-site\n    status: Online\n";;
   variable) echo "$@" >> "${dir}/args"; printf '%s=%s\\n' "$3" "$(cat)" >> "${dir}/sent";;
 esac
 `);
@@ -51,7 +51,7 @@ test("setup checks keys, saves them privately and sends them to Railway", async 
   assert.match(sent, /^DATABASE_URL=\$\{\{Postgres\.DATABASE_URL\}\}$/m);
   assert.match(sent, /^SESSION_SECRET=.{43}$/m);
   const argv = readFileSync(`${dir}/args`, "utf8");
-  assert.match(argv, /--stdin --skip-deploys --service web/);
+  assert.match(argv, /--stdin --skip-deploys --service my-site/);
   assert.ok(!argv.includes("good-openai"), "keys stay off the command line");
 
   // Running it again keeps everything, including lines it doesn't know about.

@@ -166,7 +166,7 @@ async function send(have: Record<string, string>) {
     return console.log("This folder isn't linked to a Railway project yet. Do step 4 of SETUP.md, then run this again.");
   console.log(`Railway:\n${status.stdout.trim().replace(/^/gm, "   ")}\n`);
   if (!(await yes("Send the settings to this project?"))) return;
-  const linked = status.stdout.match(/^\s*Service:\s*(\S.*?)\s*$/m)?.[1];
+  const linked = status.stdout.match(/^Linked service\s+(\S.*?)\s*$/m)?.[1];
   const service = (await ask(`Which service runs the site? [${linked ?? "web"}] `)) || linked || "web";
   const db = (await ask("Which service is the database? Or paste a postgres:// address. [Postgres] ")) || "Postgres";
   const values: Record<string, string> = { ...have, DATABASE_URL: /^postgres(ql)?:\/\//.test(db) ? db : `\${{${db}.DATABASE_URL}}` };
@@ -183,7 +183,7 @@ async function send(have: Record<string, string>) {
     }
     console.log(`✓ ${k}`);
   }
-  console.log("\nAll sent. They take effect on the next deploy: railway up");
+  console.log("\nAll sent. They take effect once you run: railway redeploy");
 }
 
 async function check(have: Record<string, string>) {
