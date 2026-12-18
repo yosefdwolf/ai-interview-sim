@@ -6,6 +6,7 @@ import { Rating } from "@/components/Rating";
 import { RemoveInterview } from "@/components/RemoveInterview";
 import { Answers, Fixes, Overall, SinceLast } from "@/components/Report";
 import { ReportMaker } from "@/components/ReportMaker";
+import { Rewrite } from "@/components/Rewrite";
 import { Shell } from "@/components/Shell";
 import { When } from "@/components/When";
 import { requireUser } from "@/lib/auth";
@@ -94,6 +95,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
         {user.isStaff && (
           <section className="stack noprint" aria-labelledby="logs">
             <h2 id="logs">For the team</h2>
+            {d.report && <Rewrite id={id} owner={d.mine ? "you" : d.user.name} />}
             <p>{d.rating ? <>Rated <b>{d.rating.score} of 5</b>{d.rating.comment && <>: &ldquo;{d.rating.comment}&rdquo;</>}</> : "Not rated."}</p>
             <h3>AI call log</h3>
             <p className="soft small">{plural(d.calls.length, "call")}, ${d.calls.reduce((s, c) => s + c.costUsd, 0).toFixed(3)} estimated from list prices.</p>

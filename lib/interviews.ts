@@ -399,18 +399,23 @@ export const workOn = async (user: User) => {
   return r && { title: r.last.title, role: r.role };
 };
 
-/** Makes the report once. A second request while one is running reports progress instead of paying twice. */
-export async function makeReport(user: User, id: string) {
+/**
+ * Makes the report once. A second request while one is running reports progress instead of paying twice.
+ * Staff can ask for it again, after the prompts change.
+ */
+export async function makeReport(user: User, id: string, again = false) {
   const i = await visible(user, id);
-  if (i.report_status === "ready") return { status: "ready" as const };
+  const redo = again && user.isStaff;
+  if (i.report_status === "ready" && !redo) return { status: "ready" as const };
   if (i.status === "in_progress") throw new Problem(409, "in_progress", "Finish the interview first.");
   const turns = (await turnsOf(id)).filter((t) => t.answered_at).map(toAnswered);
   if (!turns.length) throw new Problem(422, "no_answers", "There are no answers to report on.");
   const claimed = await query(
     `update interviews set report_status = 'generating', report_started_at = now()
-     where id = $1 and (report_status in ('none', 'failed') or (report_status = 'generating' and report_started_at < now() - interval '150 seconds'))
+     where id = $1 and (report_status in ('none', 'failed') or ($2 and report_status = 'ready')
+       or (report_status = 'generating' and report_started_at < now() - interval '150 seconds'))
      returning id`,
-    [id],
+    [id, redo],
   );
   if (!claimed.length) return { status: "generating" as const };
   try {

@@ -221,6 +221,11 @@ try {
     await team.page.goto(`/interviews/${id}`);
     await team.page.getByRole("heading", { name: "AI call log" }).waitFor();
     await team.page.getByText("deleted by the user").waitFor();
+    await team.page.getByRole("button", { name: "Write the report again" }).click();
+    await team.page.getByRole("dialog").getByRole("button", { name: "Write it again" }).click();
+    await team.page.getByText("Done. This is the new report.").waitFor();
+    assert.equal((await db.query("select count(*)::int as n from ai_calls where interview_id = $1 and step = 'report'", [id])).rows[0].n, 8, "three reviews and one summary, twice");
+    assert.equal((await bob.page.request.post(`/api/interviews/${id}/report?again=1`)).status(), 404, "only the team can redo a report");
     // Spec D2: the export alone is enough to run the analyzer again.
     const { stdout: out } = await promisify(execFile)(path.resolve("node_modules/.bin/tsx"), [path.resolve("scripts/reanalyze.ts"), file, "--id", id], { env, cwd: tmp });
     assert.match(out, /Fix number 1/);
