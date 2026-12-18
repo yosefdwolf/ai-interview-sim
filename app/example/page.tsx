@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Answers, Fixes, SinceLast } from "@/components/Report";
+import { Answers, Fixes, Overall, SinceLast } from "@/components/Report";
 import { Shell } from "@/components/Shell";
 import { currentUser } from "@/lib/auth";
 import { exampleReport, exampleTurns } from "@/lib/example";
@@ -16,10 +16,7 @@ export default async function Example() {
           <h1>Sample report</h1>
           <p className="soft" style={{ marginTop: 8 }}>The person and answers here are made up. In your own report you can also play each recording and click any word to hear it.</p>
         </div>
-        <div className="stack">
-          <p style={{ fontSize: "1.15rem" }}>{exampleReport.summary}</p>
-          <p><b>What worked:</b> {exampleReport.strength}</p>
-        </div>
+        <Overall report={exampleReport} />
         <SinceLast report={exampleReport} />
         <Fixes report={exampleReport} />
         <Answers turns={exampleTurns} report={exampleReport} audio={false} />

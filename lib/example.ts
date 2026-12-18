@@ -73,6 +73,7 @@ const built = SAMPLES.map((s, i) => {
 
 export const exampleTurns = built.map((b) => b.turn);
 export const exampleReport: ReportContent = {
+  grade: 3,
   summary: "You choose real, specific stories and own your part in them. Your endings are where points are lost: one fades out and one repeats itself.",
   strength: "In answer 2 you gave the compromise, the split of work and the grade in four sentences.",
   fixes: [

@@ -42,6 +42,7 @@ export default async function Guide() {
 
         <h2>Reading your report</h2>
         <ul>
+          <li><b>The grade</b> at the top, from 1 to 5, is how ready you are for a real interview. 5 means every main answer was a specific story with what you did and how it ended. 3 means some answers were missing a part. 1 means the answers didn&rsquo;t really address the questions.</li>
           <li><b>Since last time</b> appears from your second report on. It says whether you did the first thing your last report asked for, and how many of your main answers were complete stories, with all four parts.</li>
           <li><b>Top 3 things to fix</b> are in order, most important first. Each one links to the answer it&rsquo;s about.</li>
           <li><b>The bar under each answer</b> is that answer drawn to scale: your words, filler words in yellow, and long silences striped. Click it to play from that point.</li>

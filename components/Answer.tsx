@@ -48,7 +48,7 @@ export function Answer({ turn, number, review, audio }: { turn: AnsweredTurn; nu
           <h3 id={`answer-${number}-title`}>
             Answer {number}
             <span className="soft" style={{ fontWeight: 400 }}>
-              {turn.kind === "followup" ? " · follow-up" : ` · question ${turn.questionIndex + 1}`}
+              {turn.kind === "followup" ? ` · follow-up to question ${turn.questionIndex + 1}` : ` · question ${turn.questionIndex + 1}`}
             </span>
           </h3>
           {review && <span className={`verdict ${review.verdict.split(" ")[0]}`}>{review.verdict[0].toUpperCase() + review.verdict.slice(1)}</span>}
@@ -91,7 +91,7 @@ export function Answer({ turn, number, review, audio }: { turn: AnsweredTurn; nu
             </dd>
           </div>
           <div>
-            <dt>Rambling</dt>
+            <dt>Rambling or repeating</dt>
             <dd className={review!.rambling.flagged ? "flag" : ""}>
               {review!.rambling.flagged ? "Yes" : "No"}
               <small>{review!.rambling.flagged ? "See below" : "Stayed on point"}</small>

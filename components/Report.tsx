@@ -1,7 +1,27 @@
 import { storiesIn, type AnsweredTurn, type ReportContent } from "@/lib/report-types";
 import { Answer } from "./Answer";
 
-const RESULT = { yes: "You did it", partly: "Getting there", "not yet": "Not yet", "no chance": "Didn't come up" };
+export const GRADES = ["", "Start over", "Needs practice", "Getting there", "Nearly ready", "Ready"];
+
+/** The grade, then the two-sentence summary and the best thing. */
+export function Overall({ report }: { report: ReportContent }) {
+  return (
+    <div className="overall">
+      {report.grade && (
+        <p className="grade" aria-label={`Overall: ${report.grade} out of 5, ${GRADES[report.grade]}`}>
+          <b>{report.grade}</b><span className="soft"> of 5</span>
+          <span className="name">{GRADES[report.grade]}</span>
+        </p>
+      )}
+      <div className="stack">
+        <p style={{ fontSize: "1.15rem" }}>{report.summary}</p>
+        <p><b>What worked:</b> {report.strength}</p>
+      </div>
+    </div>
+  );
+}
+
+const RESULT = { yes: "You did it", partly: "Partly", "not yet": "Not yet", "no chance": "Didn't come up" };
 
 /** How this interview went on the thing the last report said to work on. */
 export function SinceLast({ report }: { report: ReportContent }) {

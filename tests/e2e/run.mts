@@ -157,6 +157,7 @@ try {
     await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
     assert.ok(Date.now() - ended < 60_000);
     assert.equal(await page.locator(".fixes li").count(), 3);
+    await page.getByText("Getting there", { exact: true }).waitFor(); // the grade, 3 of 5
     assert.equal(await page.locator("article.answer").count(), 7);
     assert.equal(await page.locator("article blockquote").count(), 7);
     const first = page.locator("#answer-1");
@@ -485,7 +486,7 @@ try {
     await shot(page, "setup-again");
     await short();
     await page.getByRole("heading", { name: "Since last time" }).waitFor();
-    await page.getByText("Getting there").waitFor();
+    await page.getByText("Partly", { exact: true }).waitFor();
     await page.getByText(/Complete stories: 0 of 1, and 0 of 1 last time/).waitFor();
     await shot(page, "since");
     await page.goto("/history");

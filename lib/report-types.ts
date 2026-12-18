@@ -35,6 +35,8 @@ export interface LastTime {
   stories: Stories;
 }
 export interface ReportContent {
+  /** 1 to 5. Missing on reports made before it was added. */
+  grade?: number;
   summary: string;
   strength: string;
   fixes: Fix[];

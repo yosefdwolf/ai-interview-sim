@@ -167,7 +167,12 @@ details.qa p { padding: 0 0 16px; color: var(--soft); max-width: 62ch; }
 .fixes li::before { content: counter(f); font: 600 1.7rem/1.05 var(--serif); color: var(--green); }
 .fixes .try { margin-top: 8px; padding-left: 14px; border-left: 3px solid var(--marker); }
 .answer { --gap: 18px; border: 1px solid var(--line); border-radius: 14px; padding: 24px; scroll-margin-top: 16px; }
-.answer.follow { margin-left: 28px; }
+.answer.follow { margin-left: 28px; position: relative; }
+.answer.follow::before { content: ""; position: absolute; left: -17px; top: -12px; bottom: 50%; width: 12px; border-left: 2px solid var(--line); border-bottom: 2px solid var(--line); border-bottom-left-radius: 8px; }
+.overall { display: flex; gap: 28px; align-items: flex-start; }
+.grade { flex: none; text-align: center; padding: 14px 20px; border: 2px solid var(--ink); border-radius: 14px; min-width: 120px; }
+.grade b { font-size: 2.6rem; line-height: 1; font-weight: 700; letter-spacing: -0.03em; }
+.grade .name { display: block; font-weight: 600; margin-top: 4px; }
 .verdict { font-size: 0.89rem; font-weight: 600; border-radius: 99px; padding: 3px 12px; white-space: nowrap; background: var(--wash); }
 .verdict.strong { background: var(--mint); color: var(--green-deep); }
 .since .verdict:not(.strong, .needs) { background: var(--marker); }
@@ -241,7 +246,9 @@ dialog::backdrop { background: rgb(10 30 25 / 0.5); }
   .top nav { width: 100%; margin-left: -10px; }
   .top nav a, .linkbtn { padding: 11px 10px; }
   .answer, .panel { padding: 18px 16px; }
-  .answer.follow { margin-left: 0; }
+  .answer.follow { margin-left: 14px; }
+  .answer.follow::before { left: -12px; width: 8px; }
+  .overall { flex-direction: column; gap: 16px; }
   .room .actions { position: sticky; bottom: 0; background: var(--paper); padding: 12px 0 max(12px, env(safe-area-inset-bottom)); }
   .list thead { display: none; }
   .list tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
