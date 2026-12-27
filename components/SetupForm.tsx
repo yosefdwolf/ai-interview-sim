@@ -23,7 +23,11 @@ export function SetupForm({ allowance, lastRole, typed }: { allowance: Allowance
   const [error, setError] = useState("");
   const [capped, setCapped] = useState(!allowance.unlimited && allowance.left === 0);
 
+  // With no microphone check in the way, a fast click could land before this page's code has loaded.
+  const [loaded, setLoaded] = useState(!typed);
+
   useEffect(() => {
+    setLoaded(true);
     if (typed) return;
     if (!supported()) setProblem("unsupported");
     else
@@ -73,19 +77,19 @@ export function SetupForm({ allowance, lastRole, typed }: { allowance: Allowance
     }
   }
 
-  const ready = (typed || (mic === "on" && heard)) && !capped;
+  const ready = loaded && (typed || (mic === "on" && heard)) && !capped;
   return (
     <form className="setup" onSubmit={(e) => (e.preventDefault(), ready && !starting && void start())}>
       <div className="stack" style={{ "--gap": "26px" } as React.CSSProperties}>
         <div className="field">
           <label htmlFor="role">Target role <span className="soft" style={{ fontWeight: 400 }}>(optional)</span></label>
-          <input id="role" type="text" maxLength={80} value={role} onChange={(e) => setRole(e.target.value)} placeholder="Software intern" list="roles" autoComplete="off" aria-describedby="role-help" />
+          <input id="role" type="text" disabled={!loaded} maxLength={80} value={role} onChange={(e) => setRole(e.target.value)} placeholder="Software intern" list="roles" autoComplete="off" aria-describedby="role-help" />
           <datalist id="roles">{IDEAS.map((r) => <option key={r} value={r} />)}</datalist>
           <p id="role-help" className="small soft" style={{ marginTop: 6 }}>Questions will suit this role. They stay about your experience, not technical knowledge.</p>
         </div>
         <fieldset>
           <legend className="legend">Length</legend>
-          <div className="choices">
+          <div className="choices" inert={!loaded}>
             <label className="choice">
               <input type="radio" name="length" checked={length === 3} onChange={() => setLength(3)} />
               <b>Short</b>
@@ -150,6 +154,8 @@ export function SetupForm({ allowance, lastRole, typed }: { allowance: Allowance
               <><b>You&rsquo;ve used all 3 interviews for today.</b> You can start again <When iso={allowance.resetsAt} style="reset" />.</>
             ) : starting ? (
               "This takes a few seconds. The interviewer will speak first."
+            ) : !loaded ? (
+              "One moment."
             ) : !ready ? (
               mic === "on" ? "Say a few words to finish the microphone check." : "Check your microphone to continue."
             ) : allowance.unlimited ? (

@@ -271,6 +271,7 @@ try {
       for (let i = 0; i < 4; i++) await db.query("insert into interviews (id, user_id, length, status, ended_at, deleted_at) values ($1, $2, 3, 'completed', now(), now())", [randomUUID(), grader]);
       await page.reload();
       await page.getByText("No daily limit on your account.").waitFor();
+      assert.match(await (await page.request.get("/setup")).text(), /<button[^>]*disabled=""[^>]*>Start interview/, "Start waits for the page's code to load");
       await shot(page, "grader-setup");
       await page.getByLabel("Target role").fill("Nurse");
       // A scripted click, which browsers don't count as permission to play sound.
