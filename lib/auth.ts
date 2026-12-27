@@ -11,8 +11,13 @@ export interface User {
   name: string;
   role: Role;
   isStaff: boolean;
+  /** The class's AI reviewer: an ordinary user, except for no daily limit and typed answers. */
+  isGrader: boolean;
   noticeAccepted: boolean;
 }
+
+/** Google account numbers are digits, so no Google sign-in can ever become this account. */
+export const GRADER = { sub: "grader:ai", email: "ai-grader@interview.invalid", name: "AI Grader" };
 
 export const SESSION = "session";
 const DAYS = 30;
@@ -62,15 +67,17 @@ export async function currentUser(): Promise<User | null> {
     .then((r) => r.payload.sub)
     .catch(() => undefined);
   if (!id) return null;
-  const [u] = await query("select id, email, name, notice_accepted_at from users where id = $1", [id]);
+  const [u] = await query("select id, google_sub, email, name, notice_accepted_at from users where id = $1", [id]);
   if (!u) return null;
-  const role = roleFor(u.email);
+  const isGrader = u.google_sub === GRADER.sub;
+  const role = isGrader ? "user" : roleFor(u.email);
   return {
     id: u.id,
     email: u.email,
     name: u.name,
     role,
     isStaff: role !== "user",
+    isGrader,
     noticeAccepted: !!u.notice_accepted_at,
   };
 }

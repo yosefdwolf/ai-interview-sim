@@ -163,14 +163,14 @@ async function send(have: Record<string, string>) {
   if (railway(["--version"]).status !== 0) return console.log("To send these to Railway, install its CLI (brew install railway), then run this again.");
   const status = railway(["status"]);
   if (status.status !== 0 || /no linked project/i.test(status.stdout + status.stderr))
-    return console.log("This folder isn't linked to a Railway project yet. Do step 4 of SETUP.md, then run this again.");
+    return console.log("This folder isn't linked to a Railway project yet. Do step 1 of SETUP.md, then run this again.");
   console.log(`Railway:\n${status.stdout.trim().replace(/^/gm, "   ")}\n`);
   if (!(await yes("Send the settings to this project?"))) return;
   const linked = status.stdout.match(/^Linked service\s+(\S.*?)\s*$/m)?.[1];
   const service = (await ask(`Which service runs the site? [${linked ?? "web"}] `)) || linked || "web";
   const db = (await ask("Which service is the database? Or paste a postgres:// address. [Postgres] ")) || "Postgres";
   const values: Record<string, string> = { ...have, DATABASE_URL: /^postgres(ql)?:\/\//.test(db) ? db : `\${{${db}.DATABASE_URL}}` };
-  const extras = ["INTERVIEW_MODEL", "REPORT_MODEL", "VOICE_MODEL", "APP_TIMEZONE"];
+  const extras = ["INTERVIEW_MODEL", "REPORT_MODEL", "VOICE_MODEL", "APP_TIMEZONE", "GRADER_KEY"];
   const keys = [...new Set([...SETTINGS.map((s) => s.key), ...REQUIRED, ...extras])].filter((k) => values[k]);
   for (const k of keys) {
     // Through stdin, so a key never shows up in the list of running programs.

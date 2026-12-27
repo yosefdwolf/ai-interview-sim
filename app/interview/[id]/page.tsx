@@ -14,5 +14,5 @@ export default async function Interview({ params }: { params: Promise<{ id: stri
   const state = await interviewState(user, id).catch(() => null);
   if (!state) notFound();
   if (!state.turn || (state.status !== "in_progress" && !state.resumable)) redirect(`/interviews/${id}`);
-  return <InterviewRoom initial={state} />;
+  return <InterviewRoom initial={state} typed={user.isGrader} />;
 }

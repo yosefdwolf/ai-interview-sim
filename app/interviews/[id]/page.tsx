@@ -83,7 +83,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
             <Fixes report={d.report} />
           </>
         )}
-        {n > 0 && <Answers turns={d.turns} report={d.report} audio={!d.audioErased} />}
+        {n > 0 && <Answers turns={d.turns} report={d.report} audio={!d.audioErased && !d.typed} typed={d.typed} />}
         {d.report && d.mine && !d.deletedAt && <Rating id={id} initial={d.rating} />}
         {d.report && d.mine && (
           <div className="row noprint">

@@ -106,6 +106,12 @@ The site creates its own tables. There is no SQL to run.
 4. Do the same on a phone.
 5. Open Team view with a team account, and look at the AI call log for errors and slow calls.
 
+**Letting an AI reviewer in?** It can't use Google or a microphone. Set a key, and whoever types that key at `https://YOUR-SITE/grader` is signed in to a test account that types its answers. Without a key, that page lets nobody in. This command asks for the key, so it stays out of your terminal history. Type it, press Enter, then Ctrl+D:
+
+```bash
+railway variable set GRADER_KEY --stdin
+```
+
 **Want a different interviewer?** Pick an English voice from [Deepgram's list](https://developers.deepgram.com/docs/tts-models) and set it:
 
 ```bash

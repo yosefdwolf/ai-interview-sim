@@ -27,7 +27,8 @@ function recordingType() {
 /** Call from a click. */
 export async function unlock() {
   ctx ??= new AudioContext();
-  if (ctx.state !== "running") await ctx.resume().catch(() => {});
+  // Without a real click the browser may never answer, and the interview must not wait for it.
+  if (ctx.state !== "running") await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
   return ctx;
 }
 export const unlocked = () => ctx?.state === "running";

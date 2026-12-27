@@ -246,7 +246,7 @@ An unfilled placeholder next to the date, on the first line.
 
 ### 37. Ruling out things nobody asked for
 
-"There is no passcode." "There is no typed answer." "It has no scores." "An animated avatar, video, or facial and emotion analysis." These answer questions from an earlier draft or chat. A reader who wasn't there is left wondering what passcode.
+"There is no passcode." "There is no typed answer." "It has no scores." "An animated avatar, video, or facial and emotion analysis." These answer questions from an earlier draft or chat. A reader who wasn't there is left wondering what passcode. Two of them didn't last: the class later asked for a key and typed answers, for one test account.
 
 ### 38. Two roles with no difference
 

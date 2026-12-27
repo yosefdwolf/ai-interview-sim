@@ -2,6 +2,7 @@
  * Drives the production build in Chrome with a fake microphone. Needs macOS (`say`), Chrome and
  * Postgres binaries; uses a throwaway database and local stand-ins for the AI services.
  *   npm run test:e2e            SKIP_BUILD=1 reuses the last test build
+ *   BUILD_ONLY=1 stops after the build. Then SKIP_BUILD=1 SHARD=1/3 (and 2/3, 3/3) can run at once.
  */
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
@@ -15,7 +16,8 @@ import pg from "pg";
 import { chromium, type Page } from "playwright-core";
 import { control, startFakes } from "./fakes.mts";
 
-const PORT = 3111, FAKES = 3112, PG = 3113;
+const [shard, shards] = (process.env.SHARD ?? "1/1").split("/").map(Number);
+const PORT = 3101 + shard * 10, FAKES = PORT + 1, PG = PORT + 2;
 const SITE = `http://localhost:${PORT}`;
 const SECRET = "test-secret-test-secret-test-secret-0123";
 const shots = path.resolve("test-results");
@@ -29,7 +31,13 @@ const env = {
   DEEPGRAM_API_KEY: "test-deepgram", DEEPGRAM_BASE_URL: `http://localhost:${FAKES}`,
   OPENAI_API_KEY: "test-openai", OPENAI_BASE_URL: `http://localhost:${FAKES}/v1`,
   AUDIO_DIR: `${tmp}/disk`, GOOGLE_CLIENT_ID: "test-google", GOOGLE_CLIENT_SECRET: "test-google-secret",
+  GRADER_KEY: "a key made up for this test",
 } as NodeJS.ProcessEnv;
+
+// The build fixes which caption addresses pages may use, so it allows every shard's.
+const captionHosts = [1, 2, 3].map((n) => `ws://localhost:${3102 + n * 10}`).join(" ");
+if (!process.env.SKIP_BUILD) execFileSync("npx", ["next", "build"], { env: { ...env, DEEPGRAM_BASE_URL: captionHosts }, stdio: ["ignore", "ignore", "inherit"] });
+if (process.env.BUILD_ONLY) process.exit(0);
 
 const sound = (text: string, name: string, rate = 44100) => {
   const f = path.join(tmp, name);
@@ -42,7 +50,6 @@ const voice = readFileSync(sound("Tell me more.", "voice.wav", 24000));
 execFileSync("initdb", ["-D", `${tmp}/pg`, "-U", "postgres", "-A", "trust"], { stdio: "ignore" });
 const postgres = spawn("postgres", ["-D", `${tmp}/pg`, "-p", String(PG), "-k", "", "-h", "127.0.0.1"], { stdio: "ignore", env: { ...process.env, LC_ALL: "C" } });
 const stopFakes = await startFakes(FAKES, voice);
-if (!process.env.SKIP_BUILD) execFileSync("npx", ["next", "build"], { env, stdio: ["ignore", "ignore", "inherit"] });
 const site = spawn("node", ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "";
 site.stdout.on("data", (d) => (serverLog += d));
@@ -94,9 +101,10 @@ async function answer(page: Page, ms = 1500) {
   await page.getByText(/^Your turn\. /).waitFor({ state: "detached" });
 }
 
-let passed = 0, failed = 0;
+let passed = 0, failed = 0, seen = 0;
 async function check(name: string, fn: () => Promise<void>) {
   if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
+  if (seen++ % shards !== shard - 1) return;
   control.answers = []; control.fail = {}; control.delayMs = {}; control.captionsUp = true;
   const t = Date.now();
   try {
@@ -106,7 +114,7 @@ async function check(name: string, fn: () => Promise<void>) {
   } catch (e) {
     failed++;
     console.log(`FAIL  ${name}\n      ${(e as Error).message.split("\n").slice(0, 6).join("\n      ")}`);
-    for (const c of browser.contexts()) for (const p of c.pages()) console.log("      at", p.url(), (await p.locator("#main").innerText().catch(() => "")).slice(0, 300).replace(/\n+/g, " | ")), await p.screenshot({ path: `${shots}/fail-${failed}.png` }).catch(() => {});
+    for (const c of browser.contexts()) for (const p of c.pages()) console.log("      at", p.url(), (await p.locator("#main").innerText().catch(() => "")).slice(0, 300).replace(/\n+/g, " | ")), await p.screenshot({ path: `${shots}/fail-${shard}-${failed}.png` }).catch(() => {});
   }
   for (const c of browser.contexts()) await c.close();
 }
@@ -229,6 +237,106 @@ try {
     // Spec D2: the export alone is enough to run the analyzer again.
     const { stdout: out } = await promisify(execFile)(path.resolve("node_modules/.bin/tsx"), [path.resolve("scripts/reanalyze.ts"), file, "--id", id], { env, cwd: tmp });
     assert.match(out, /Fix number 1/);
+  });
+
+  await check("the AI reviewer signs in with the class key and types a whole interview", async () => {
+    // No microphone, no Google, and a browser that never lets sound start: the worst case.
+    const other = await chromium.launch({ channel: "chrome", args: ["--deny-permission-prompts"] });
+    const ctx = await other.newContext({ baseURL: SITE, viewport: { width: 1200, height: 850 } });
+    const page = await ctx.newPage();
+    const sources: Promise<string>[] = [];
+    page.on("response", (r) => sources.push(r.text().catch(() => "")));
+    page.on("pageerror", (e) => problems.push(`grader: ${e.message}`));
+    const enter = async (key: string) => {
+      await page.goto("/grader");
+      await page.getByLabel("Class key").fill(key);
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    };
+    try {
+      await page.goto("/grader");
+      await shot(page, "grader");
+      await enter("not the key");
+      await page.getByText("That class key isn’t right").waitFor();
+      assert.equal((await ctx.cookies()).filter((c) => c.name === "session").length, 0, "a wrong key does not sign in");
+      await shot(page, "grader-wrong");
+      assert.equal((await page.request.post("/auth/grader", { form: { key: env.GRADER_KEY! }, headers: { origin: "https://evil.example" }, maxRedirects: 0 })).status(), 403);
+
+      await enter(env.GRADER_KEY!);
+      await page.getByRole("button", { name: "I accept" }).click();
+      await page.waitForURL(/\/setup$/);
+      assert.equal(await page.getByRole("link", { name: "Team view" }).count(), 0);
+      assert.equal((await page.request.get("/team")).status(), 404);
+      assert.equal((await page.request.get("/api/team/export")).status(), 404);
+      const [{ id: grader }] = (await db.query("select id from users where name = 'AI Grader'")).rows;
+      for (let i = 0; i < 4; i++) await db.query("insert into interviews (id, user_id, length, status, ended_at, deleted_at) values ($1, $2, 3, 'completed', now(), now())", [randomUUID(), grader]);
+      await page.reload();
+      await page.getByText("No daily limit on your account.").waitFor();
+      await shot(page, "grader-setup");
+      await page.getByLabel("Target role").fill("Nurse");
+      // A scripted click, which browsers don't count as permission to play sound.
+      await page.getByRole("button", { name: "Start interview" }).evaluate((b: HTMLButtonElement) => b.click());
+      await page.waitForURL(/\/interview\//);
+      const id = page.url().split("/").pop()!;
+      const begin = page.getByRole("button", { name: "Begin" });
+      await begin.or(page.getByLabel("Your answer")).waitFor();
+      if (await begin.isVisible()) await begin.click();
+      const say = async (text: string) => {
+        const box = page.getByLabel("Your answer");
+        await page.getByText("Your turn. Type your answer").waitFor();
+        assert.ok(await page.getByRole("button", { name: "Done answering" }).isDisabled(), "an empty answer can't be sent");
+        await box.fill(text);
+        await page.getByRole("button", { name: "Done answering" }).click();
+        await page.getByText("Your turn. Type your answer").waitFor({ state: "detached" });
+      };
+      await say("Um last year I um worked with Marguerite on a library app and basically we had 37 bugs. I sorted them by risk.");
+      await page.getByText("You mentioned Marguerite").waitFor();
+      await page.getByText("Your turn. Type your answer").waitFor();
+      await shot(page, "grader-interview");
+
+      // Leaving and coming back works like it does for anyone.
+      page.on("dialog", (d) => void d.accept());
+      await page.goto("/history");
+      await page.getByRole("link", { name: "Continue it" }).click();
+      await page.getByRole("button", { name: "Continue the interview" }).click();
+      await say("...");
+      await page.getByText("no words in it").waitFor();
+      control.fail.followup = 2;
+      await say("I talked with Marguerite every morning and wrote the list myself.");
+      await page.getByText("Your answer is safe").waitFor();
+      await page.getByRole("button", { name: "Send my answer again" }).click();
+      for (let i = 0; i < 5; i++) await say("I wrote the plan with Marguerite and we finished on time.");
+      await page.getByRole("heading", { name: "Top 3 things to fix" }).waitFor();
+      assert.equal(await page.locator("article.answer").count(), 7);
+      assert.match(await page.locator("#answer-1 dl").innerText(), /Filler words\s+3\b/);
+      await page.getByText("These answers were typed").waitFor();
+      assert.equal(await page.getByRole("button", { name: "Play recording" }).count(), 0);
+      assert.equal(control.seen.filter((s) => s.step === "listen" && s.body.bytes === 0).length, 0, "typed answers are not sent to be transcribed");
+      await shot(page, "grader-report");
+      await page.goto("/history");
+      await page.getByRole("link", { name: "Open" }).waitFor();
+      await page.getByRole("button", { name: "Delete this interview" }).click();
+      await page.getByRole("button", { name: "Delete", exact: true }).last().click();
+      await page.getByText("Nothing here yet").waitFor();
+      assert.equal((await page.request.get(`/interviews/${id}`)).status(), 404);
+      // Signing out and in again reaches the same account.
+      await page.getByRole("button", { name: "Sign out" }).click();
+      await page.waitForURL(`${SITE}/`);
+      await enter(env.GRADER_KEY!);
+      await page.waitForURL(/\/setup$/);
+      assert.equal((await db.query("select count(*)::int as n from users where name = 'AI Grader'")).rows[0].n, 1);
+      assert.ok(!(await Promise.all(sources)).join("\n").includes(env.GRADER_KEY!), "the key is never in a page");
+    } finally {
+      await other.close();
+    }
+
+    // Everyone else still has to speak.
+    const { page: plain } = await person("zed@test.dev");
+    const { id } = await (await plain.request.post("/api/interviews", { data: { length: 3 } })).json();
+    const [turn] = (await db.query("select id from turns where interview_id = $1", [id])).rows;
+    const typed = await plain.request.post(`/api/interviews/${id}/answers`, { multipart: { turnId: turn.id, typed: "I would rather type this answer." } });
+    assert.equal(typed.status(), 403);
+    await plain.goto("/setup");
+    assert.ok(await plain.getByRole("button", { name: "Start interview" }).isDisabled());
   });
 
   await check("7. ending after one answer gives a report on it", async () => {

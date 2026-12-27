@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, call } from "@/lib/client/api";
-import { closeMic, level, micLive, micName, openMic, supported, testSound, VOICE_LEVEL, type MicProblem } from "@/lib/client/audio";
+import { closeMic, level, micLive, micName, openMic, supported, testSound, unlock, VOICE_LEVEL, type MicProblem } from "@/lib/client/audio";
 import type { Allowance } from "@/lib/interviews";
 import { Meter } from "./Meter";
 import { MicHelp } from "./MicHelp";
@@ -10,7 +10,7 @@ import { When } from "./When";
 
 const IDEAS = ["Software intern", "Data analyst", "Marketing assistant", "Nurse", "Teacher", "Accountant"];
 
-export function SetupForm({ allowance, lastRole }: { allowance: Allowance; lastRole: string }) {
+export function SetupForm({ allowance, lastRole, typed }: { allowance: Allowance; lastRole: string; typed: boolean }) {
   const router = useRouter();
   const [role, setRole] = useState(lastRole);
   const [length, setLength] = useState<3 | 5>(3);
@@ -24,6 +24,7 @@ export function SetupForm({ allowance, lastRole }: { allowance: Allowance; lastR
   const [capped, setCapped] = useState(!allowance.unlimited && allowance.left === 0);
 
   useEffect(() => {
+    if (typed) return;
     if (!supported()) setProblem("unsupported");
     else
       navigator.permissions
@@ -34,7 +35,7 @@ export function SetupForm({ allowance, lastRole }: { allowance: Allowance; lastR
     return () => {
       if (!location.pathname.startsWith("/interview/")) closeMic();
     };
-  }, []);
+  }, [typed]);
 
   useEffect(() => {
     if (mic !== "on") return;
@@ -61,6 +62,7 @@ export function SetupForm({ allowance, lastRole }: { allowance: Allowance; lastR
   async function start() {
     setStarting(true);
     setError("");
+    if (typed) void unlock(); // everyone else did this by turning on the microphone
     try {
       const { id } = await call<{ id: string }>("/api/interviews", { json: { role, length }, timeoutMs: 55_000 });
       router.push(`/interview/${id}`);
@@ -71,7 +73,7 @@ export function SetupForm({ allowance, lastRole }: { allowance: Allowance; lastR
     }
   }
 
-  const ready = mic === "on" && heard && !capped;
+  const ready = (typed || (mic === "on" && heard)) && !capped;
   return (
     <form className="setup" onSubmit={(e) => (e.preventDefault(), ready && !starting && void start())}>
       <div className="stack" style={{ "--gap": "26px" } as React.CSSProperties}>
@@ -101,7 +103,9 @@ export function SetupForm({ allowance, lastRole }: { allowance: Allowance; lastR
 
       <section className="panel checks" aria-labelledby="checks">
         <h2 id="checks">Sound check</h2>
-        <div className="check">
+        {typed ? (
+          <p style={{ margin: "10px 0 18px" }}><b>No microphone needed.</b> This is a test account, so you type your answers. Everyone else turns on a microphone here and speaks.</p>
+        ) : <div className="check">
           <span className={`tick ${heard ? "on" : ""}`} aria-hidden="true">✓</span>
           <div className="stack" style={{ "--gap": "10px" } as React.CSSProperties}>
             <h3>Microphone</h3>
@@ -120,7 +124,7 @@ export function SetupForm({ allowance, lastRole }: { allowance: Allowance; lastR
               )
             )}
           </div>
-        </div>
+        </div>}
         <div className="check">
           <span className={`tick ${sounded ? "on" : ""}`} aria-hidden="true">✓</span>
           <div className="stack" style={{ "--gap": "10px" } as React.CSSProperties}>

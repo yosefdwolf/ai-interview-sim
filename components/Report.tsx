@@ -66,10 +66,11 @@ export function Fixes({ report }: { report: ReportContent }) {
   );
 }
 
-export function Answers({ turns, report, audio }: { turns: AnsweredTurn[]; report: ReportContent | null; audio: boolean }) {
+export function Answers({ turns, report, audio, typed }: { turns: AnsweredTurn[]; report: ReportContent | null; audio: boolean; typed?: boolean }) {
   return (
     <section className="stack" aria-labelledby="answers">
       <h2 id="answers">Your answers</h2>
+      {typed && <p className="notice">These answers were typed, so there are no recordings to play. Lengths and pace are estimates, as if spoken at 150 words a minute, and time to start and pauses can&rsquo;t be measured.</p>}
       {turns.map((t, i) => (
         <Answer key={t.id} turn={t} number={i + 1} review={report?.answers.find((a) => a.turnId === t.id) ?? null} audio={audio} />
       ))}

@@ -4,11 +4,11 @@ import { callAI } from "./ai/call";
 import { REPORT_MODEL } from "./ai/openai";
 import { LISTEN_MODEL, transcribe, type Transcription } from "./ai/deepgram";
 import { followUp, planQuestions, type Exchange } from "./ai/interviewer";
-import type { User } from "./auth";
+import { GRADER, type User } from "./auth";
 import { query, tx, type Query, type Row } from "./db";
 import { GOODBYE } from "./format";
 import { notFound, Problem } from "./http";
-import { norm, timing } from "./measures";
+import { norm, timing, typedAnswer } from "./measures";
 import { storiesIn, type AnsweredTurn, type LastTime, type ReportContent } from "./report-types";
 import { eraseAudio, putAudio } from "./storage";
 
@@ -52,7 +52,7 @@ async function allowanceWith(q: Query, user: User): Promise<Allowance> {
     [user.id, TZ],
   );
   return {
-    unlimited: user.isStaff,
+    unlimited: user.isStaff || user.isGrader,
     left: Math.max(0, DAILY_LIMIT - r.used),
     resetsAt: new Date(r.resets).toISOString(),
   };
@@ -163,7 +163,7 @@ export type AnswerResult =
 export async function submitAnswer(
   user: User,
   id: string,
-  p: { turnId: string; audio: Buffer; mime: string; liveTranscript: string; ending: boolean; again: boolean },
+  p: { turnId: string; audio: Buffer; mime: string; typed?: string; liveTranscript: string; ending: boolean; again: boolean },
 ): Promise<AnswerResult> {
   const interview = await owned(user, id);
   const turns = await turnsOf(id);
@@ -212,7 +212,8 @@ export async function submitAnswer(
     const ext = p.mime.includes("mp4") ? "m4a" : p.mime.includes("ogg") ? "ogg" : p.mime.includes("wav") ? "wav" : "webm";
     const path = `${user.id}/${id}/${turn.id}.${ext}`;
     let heard: Transcription;
-    try {
+    if (p.typed !== undefined) heard = typedAnswer(p.typed);
+    else try {
       [heard] = await Promise.all([
         callAI(
           { interviewId: id, turnId: turn.id, step: "transcription", promptVersion: "transcribe-1", model: LISTEN_MODEL, input: { audio: path, mime: p.mime, bytes: p.audio.length } },
@@ -234,7 +235,7 @@ export async function submitAnswer(
     }
 
     if (!heard.words.some((w) => !["um", "uh", ""].includes(norm(w.t)))) {
-      if (!p.ending) throw new Problem(422, "empty_answer", "We didn't catch any words in that answer. Please say it again.");
+      if (!p.ending) throw new Problem(422, "empty_answer", p.typed === undefined ? "We didn't catch any words in that answer. Please say it again." : "That answer has no words in it. Please type it again.");
       await endInterview(user, id);
       return { done: true, status: "ended_early" };
     }
@@ -245,7 +246,7 @@ export async function submitAnswer(
       `update turns set transcript = $2, words = $3::jsonb, audio_path = $4, audio_mime = $5, audio_ms = $6,
          time_to_start_ms = $7, answer_ms = $8, answered_at = now()
        where id = $1 and answered_at is null returning id`,
-      [turn.id, heard.transcript, JSON.stringify(heard.words), path, p.mime, heard.audioMs, t.timeToStartMs, t.answerMs],
+      [turn.id, heard.transcript, JSON.stringify(heard.words), p.typed === undefined ? path : null, p.typed === undefined ? p.mime : null, heard.audioMs, t.timeToStartMs, t.answerMs],
     );
     if (!saved.length) throw new Problem(409, "busy", "That answer is already being saved. Give it a moment, then send it again.");
     answer = heard.transcript;
@@ -289,7 +290,7 @@ export async function submitAnswer(
 /** Owner, or staff. Everyone else gets the same answer as for an interview that does not exist. */
 async function visible(user: User, id: string): Promise<Row> {
   const [i] = await query(
-    `select i.*, u.name as user_name, u.email as user_email from interviews i join users u on u.id = i.user_id where i.id = $1`,
+    `select i.*, u.name as user_name, u.email as user_email, u.google_sub from interviews i join users u on u.id = i.user_id where i.id = $1`,
     [id],
   );
   if (!i || (!user.isStaff && (i.user_id !== user.id || i.deleted_at))) throw notFound();
@@ -330,6 +331,7 @@ export async function interviewDetail(user: User, id: string) {
     endedAt: iso(i.ended_at),
     deletedAt: iso(i.deleted_at),
     audioErased: !!i.audio_erased_at,
+    typed: i.google_sub === GRADER.sub,
     reportStatus: i.report_status as "none" | "generating" | "ready" | "failed",
     turns: turns.filter((t) => t.answered_at).map(toAnswered),
     unanswered: turns.filter((t) => !t.answered_at).map((t) => t.prompt_text as string),

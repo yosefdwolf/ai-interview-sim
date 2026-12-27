@@ -32,6 +32,24 @@ To run the real thing, with your own keys or your own copy online, follow [SETUP
 - **Who can see what.** [lib/interviews.ts](lib/interviews.ts) checks that an interview is yours, or that you're staff, before anything is read or changed. Someone else's interview looks the same as one that doesn't exist.
 - **Failing quietly.** [lib/ai/call.ts](lib/ai/call.ts) wraps every AI call: it logs the cost and time, retries once, then says so. If that happens mid-interview, your answer is kept and you can send it again.
 
+## What we changed from the spec, and why
+
+[SPEC-ISSUES.md](SPEC-ISSUES.md) explains every problem we found. These are the places where the site does something different from what the spec says.
+
+| The spec says | The site does | Why |
+|---|---|---|
+| Follow-ups after *each* answer | One or two per main question, then it moves on | A reply to a follow-up is also an answer, so the interview would never end |
+| A turn ends *only* on Done answering | Also at 3 minutes, and with End interview | The spec asks for those two as well, so "only" can't be true |
+| Over 5 fillers a minute is flagged | It also takes at least two fillers | One "um" in a ten-second answer is six a minute |
+| Count um, uh, like, you know and so on | We added so, right, well, okay, yeah, actually, literally, er, erm and hmm. AI ignores the ones that carry meaning | People say "so" as filler more than "basically" |
+| Under 30 seconds is flagged | Not for a follow-up, unless the answer needs work | A good reply to "how many people?" is short |
+| If an AI call fails twice, the interview fails | Your answer is kept and you can send it again. It fails if that doesn't work either | A few bad seconds shouldn't cost someone their interview |
+| A lost connection ends the interview | You have 30 minutes to pick it up again | Closing a laptop isn't giving up |
+| Delete hides an interview, and the team keeps everything | You can also erase the recordings for good | People expect Delete to delete |
+| Reports have no score | Each report has a grade from 1 to 5, and the Guide says what the numbers mean | Without one, it's hard to tell whether you're ready or getting better |
+
+The class's AI reviewer signs in at `/grader` with a key. That account is an ordinary user with three differences: no daily limit, no microphone, and a box to type answers in. Typed answers have no recording, so the report estimates their length and says so. Everyone else still has to speak.
+
 ## What we added to the spec
 
 - A clickable timeline of each answer, and a transcript where any word plays from that moment
@@ -65,7 +83,7 @@ npm test
 npm run test:e2e
 ```
 
-The second one needs macOS, Chrome and Postgres. It holds whole interviews with a fake microphone and stand-in AI services, and covers the spec's acceptance checks. It can't tell you whether the real AI is any good, so finish with an interview of your own.
+The second one needs macOS, Chrome and Postgres. It takes about four minutes. It holds whole interviews with a fake microphone and stand-in AI services, and covers the spec's acceptance checks. It can't tell you whether the real AI is any good, so finish with an interview of your own.
 
 Filler words get their own test, with a real voice and the real AI. Read eight lines aloud once, and the recordings stay on your computer:
 

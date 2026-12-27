@@ -82,6 +82,12 @@ export function timing(words: Word[], audioMs: number) {
   return { timeToStartMs: start, answerMs: Math.max(audioMs, last) - start };
 }
 
+/** A typed answer has no recording, so it is timed as if spoken at an ordinary 150 words a minute. */
+export function typedAnswer(text: string) {
+  const words: Word[] = text.split(/\s+/).filter(Boolean).map((t, i) => ({ t, s: +(i * 0.4).toFixed(2), e: +(i * 0.4 + 0.35).toFixed(2) }));
+  return { transcript: words.map((w) => w.t).join(" "), words, audioMs: words.length * 400 };
+}
+
 export function measure(words: Word[], audioMs: number, fillers: Range[]): Measures {
   const { timeToStartMs, answerMs } = timing(words, audioMs);
   const minutes = Math.max(answerMs, 1000) / 60_000;

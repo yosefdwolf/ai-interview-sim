@@ -16,7 +16,7 @@ export default async function Setup() {
     <Shell user={user}>
       <div className="wrap">
         <h1>New interview</h1>
-        <p className="soft" style={{ marginTop: 8 }}>A behavioral interview: questions about things you&rsquo;ve done, answered out loud.</p>
+        <p className="soft" style={{ marginTop: 8 }}>A behavioral interview: questions about things you&rsquo;ve done, {user.isGrader ? "asked out loud and answered by typing" : "answered out loud"}.</p>
         <Unfinished interview={open} />
         {!left.unlimited && left.left === 0 && (
           <p className="notice warn" style={{ marginTop: 20 }}><b>You&rsquo;ve used all 3 interviews for today.</b> You can start again <When iso={left.resetsAt} style="reset" />. <Link href="/history">Look back at your reports</Link>.</p>
@@ -26,7 +26,7 @@ export default async function Setup() {
             <b>Work on this from last time:</b> {last.title}. Your next report will say how it went.
           </p>
         )}
-        <SetupForm allowance={left} lastRole={last?.role ?? ""} />
+        <SetupForm allowance={left} lastRole={last?.role ?? ""} typed={user.isGrader} />
       </div>
     </Shell>
   );
