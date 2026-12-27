@@ -28,6 +28,7 @@ export default async function Guide() {
           <li>You have 3 minutes for each answer, counted from your first word. You&rsquo;ll see a warning at 2:30.</li>
           <li>Missed the question? Click Repeat question before you start talking.</li>
           <li>The live transcript is a quick draft and can be wrong. Your report uses a more careful one made from the recording.</li>
+          <li>Open <b>Your earlier answers</b> to look back at what you&rsquo;ve already said.</li>
           <li>End interview stops at any point. You&rsquo;ll get a report on the answers you gave.</li>
         </ul>
 

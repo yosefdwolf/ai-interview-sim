@@ -157,6 +157,10 @@ try {
     await page.getByText("You mentioned Marguerite").waitFor();
     await page.getByText("The interviewer is speaking").waitFor();
     assert.ok(Date.now() - t < 5000, "the next question starts within 5 seconds");
+    await page.getByText("Your earlier answers (1)").click();
+    await page.locator(".said").getByText("37 bugs um to fix").waitFor();
+    await yourTurn(page);
+    await shot(page, "earlier-answers");
     // Question 1 gets two follow-ups, questions 2 and 3 get one: 7 answers in all.
     for (let i = 0; i < 6; i++) await answer(page);
     const ended = Date.now();
@@ -283,15 +287,18 @@ try {
       if (await begin.isVisible()) await begin.click();
       const say = async (text: string) => {
         const box = page.getByLabel("Your answer");
-        await page.getByText("Your turn. Type your answer").waitFor();
+        await page.getByText(/^Your turn\. /).waitFor();
         assert.ok(await page.getByRole("button", { name: "Done answering" }).isDisabled(), "an empty answer can't be sent");
         await box.fill(text);
+        assert.ok(await page.getByRole("button", { name: "Done answering" }).isEnabled(), "Done answering works as soon as there is text");
         await page.getByRole("button", { name: "Done answering" }).click();
-        await page.getByText("Your turn. Type your answer").waitFor({ state: "detached" });
+        await page.getByText(/^Your turn\. /).waitFor({ state: "detached" });
       };
       await say("Um last year I um worked with Marguerite on a library app and basically we had 37 bugs. I sorted them by risk.");
       await page.getByText("You mentioned Marguerite").waitFor();
       await page.getByText("Your turn. Type your answer").waitFor();
+      await page.getByText("Your earlier answers (1)").click();
+      await page.getByText("I sorted them by risk.").waitFor();
       await shot(page, "grader-interview");
 
       // Leaving and coming back works like it does for anyone.

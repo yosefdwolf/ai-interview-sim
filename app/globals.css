@@ -205,6 +205,9 @@ button.ribbon { cursor: pointer; }
 .script [data-w] { cursor: pointer; border-radius: 3px; }
 .script [data-w]:hover, .script .now { background: var(--mint); }
 details.more > summary { cursor: pointer; color: var(--green); font-weight: 600; padding: 8px 0; }
+.said { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
+.said li { padding: 12px 0; border-top: 1px solid var(--line); }
+.said p + p { margin-top: 4px; }
 .stars { display: flex; gap: 8px; }
 .stars button { width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid #8b9894; background: #fff; font-weight: 600; cursor: pointer; }
 .stars button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }

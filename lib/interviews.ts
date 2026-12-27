@@ -116,7 +116,7 @@ export async function interviewState(user: User, id: string) {
     status: i.status as Status,
     length: i.length as number,
     role: i.target_role as string | null,
-    answered: turns.filter((t) => t.answered_at).length,
+    said: turns.filter((t) => t.answered_at).map((t) => saidIn(t)),
     turn: open ? openTurn(open) : null,
     resumable: i.end_reason === "connection_lost" && i.report_status === "none" && !!open && Date.now() - +new Date(i.ended_at) < 30 * 60_000,
   };
@@ -156,8 +156,16 @@ export async function endInterview(user: User, id: string) {
 
 const BRIDGES = ["Alright, thanks. Next one.", "Okay, got it. Let's switch gears.", "Thanks, that helps. Here's another one.", "Alright. Something a little different."];
 
+/** An answer already given, for looking back at during the interview. */
+export interface Said {
+  id: string;
+  prompt: string;
+  answer: string;
+}
+const saidIn = (t: Row, answer: string = t.transcript): Said => ({ id: t.id, prompt: t.prompt_text, answer });
+
 export type AnswerResult =
-  | { done: false; turn: OpenTurn }
+  | { done: false; turn: OpenTurn; said: Said }
   | { done: true; status: Status; failed?: boolean; message?: string };
 
 export async function submitAnswer(
@@ -173,7 +181,7 @@ export async function submitAnswer(
   // A retry after a dropped response: the answer is already in, so hand back what came next.
   if (turn.answered_at) {
     const open = turns.find((t) => !t.answered_at);
-    if (open && interview.status === "in_progress") return { done: false, turn: openTurn(open) };
+    if (open && interview.status === "in_progress") return { done: false, turn: openTurn(open), said: saidIn(turn) };
     if (interview.status !== "in_progress" || p.ending) {
       if (p.ending) await endInterview(user, id);
       return { done: true, status: p.ending ? "ended_early" : interview.status };
@@ -267,18 +275,19 @@ export async function submitAnswer(
     }
   }
 
+  const said = saidIn(turn, answer);
   return tx(async (q): Promise<AnswerResult> => {
     // The user may have ended the interview from another tab while this was running.
     const [now] = await q("select status from interviews where id = $1 for update", [id]);
     if (now.status !== "in_progress") return { done: true, status: now.status };
     // Another copy of this request may have got here first.
     const [already] = await q("select * from turns where interview_id = $1 and position = $2", [id, turn.position + 1]);
-    if (already) return { done: false, turn: openTurn(already) };
-    if (text) return { done: false, turn: await ask(q, id, turn.position + 1, turn.question_index, "followup", text) };
+    if (already) return { done: false, turn: openTurn(already), said };
+    if (text) return { done: false, turn: await ask(q, id, turn.position + 1, turn.question_index, "followup", text), said };
     if (!lastQuestion) {
       const next = turn.question_index + 1;
       const line = `${BRIDGES[next % BRIDGES.length]} ${interview.questions[next]}`;
-      return { done: false, turn: await ask(q, id, turn.position + 1, next, "question", line) };
+      return { done: false, turn: await ask(q, id, turn.position + 1, next, "question", line), said };
     }
     await q("update interviews set status = 'completed', end_reason = 'finished', ended_at = now() where id = $1", [id]);
     return { done: true, status: "completed" };

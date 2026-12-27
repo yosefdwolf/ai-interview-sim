@@ -24,7 +24,8 @@ const TAPE_MS = 360_000;
 export function InterviewRoom({ initial, typed }: { initial: State; typed: boolean }) {
   const router = useRouter();
   const [turn, setTurn] = useState<OpenTurn>(initial.turn!);
-  const [answered, setAnswered] = useState(initial.answered);
+  const [said, setSaid] = useState(initial.said);
+  const answered = said.length;
   const question = useRef<HTMLParagraphElement>(null);
   const [armed, setArmed] = useState(false);
   const [phase, setPhaseState] = useState<Phase>("gate");
@@ -39,6 +40,7 @@ export function InterviewRoom({ initial, typed }: { initial: State; typed: boole
   const [confirming, setConfirming] = useState(false);
   const [voiceDown, setVoiceDown] = useState(false);
   const [bye, setBye] = useState(false);
+  const [talking, setTalking] = useState(false); // typed answers only: the voice plays while they type
 
   const phaseRef = useRef<Phase>("gate");
   const setPhase = (p: Phase) => ((phaseRef.current = p), setPhaseState(p));
@@ -55,6 +57,7 @@ export function InterviewRoom({ initial, typed }: { initial: State; typed: boole
 
   const hush = useCallback(() => {
     round.current++;
+    setTalking(false);
     clearInterval(timer.current);
     playing.current?.stop();
     playing.current = null;
@@ -137,8 +140,21 @@ export function InterviewRoom({ initial, typed }: { initial: State; typed: boole
   const ask = useCallback(
     async (t: OpenTurn) => {
       hush();
-      const mine = round.current;
       setTurn(t);
+      if (typed) {
+        // Nothing is being recorded, so there's no need to wait for the voice.
+        listen();
+        const mine = round.current;
+        setTalking(true);
+        const p = await say(t.id);
+        if (mine !== round.current) return p?.stop();
+        setVoiceDown(!p);
+        playing.current = p;
+        await p?.done;
+        if (mine === round.current) setTalking(false);
+        return;
+      }
+      const mine = round.current;
       setText("");
       setPhase("speaking");
       const p = await say(t.id);
@@ -148,7 +164,7 @@ export function InterviewRoom({ initial, typed }: { initial: State; typed: boole
       await p?.done;
       if (mine === round.current) listen();
     },
-    [hush, listen],
+    [hush, listen, typed],
   );
 
   const send = useCallback(async () => {
@@ -175,7 +191,7 @@ export function InterviewRoom({ initial, typed }: { initial: State; typed: boole
         }
         return r.status === "completed" ? void farewell(u.turnId) : finish();
       }
-      setAnswered((n) => n + 1);
+      setSaid((all) => [...all.filter((a) => a.id !== r.said.id), r.said]);
       setNotice("");
       void ask(r.turn);
     } catch (e) {
@@ -201,6 +217,7 @@ export function InterviewRoom({ initial, typed }: { initial: State; typed: boole
     async (ending: boolean) => {
       if (phaseRef.current !== "listening") return;
       if (typed) {
+        hush();
         unsent.current = { blob: null, live: text, ending, turnId: turn.id };
         return void send();
       }
@@ -213,7 +230,7 @@ export function InterviewRoom({ initial, typed }: { initial: State; typed: boole
       unsent.current = { blob, live, ending, turnId: turn.id };
       void send();
     },
-    [send, text, turn.id, typed],
+    [hush, send, text, turn.id, typed],
   );
   const doneRef = useRef(done);
   doneRef.current = done;
@@ -294,12 +311,11 @@ export function InterviewRoom({ initial, typed }: { initial: State; typed: boole
     if (liveBox.current) liveBox.current.scrollTop = liveBox.current.scrollHeight;
   }, [text]);
 
-  const saved = Math.max(initial.answered, answered);
   const left = Math.max(0, LIMIT_MS - spokenMs);
   const status: Record<Phase, [string, string]> = {
     gate: ["", "Ready when you are"],
     speaking: ["them", "The interviewer is speaking"],
-    listening: ["you", typed ? "Your turn. Type your answer" : spokenMs ? "Your turn. We're listening" : "Your turn. Start when you're ready"],
+    listening: ["you", typed ? (talking ? "Your turn. You can type while the interviewer speaks" : "Your turn. Type your answer") : spokenMs ? "Your turn. We're listening" : "Your turn. Start when you're ready"],
     sending: ["wait", slow ? "Taking longer than usual. Your answer is safe, please wait" : "The interviewer is thinking about your answer"],
     unsent: ["", "Your answer hasn't been sent"],
     failed: ["", "The interview stopped"],
@@ -346,8 +362,8 @@ export function InterviewRoom({ initial, typed }: { initial: State; typed: boole
                 {notice && <p className="notice bad" role="alert">{notice}</p>}
                 {problem && <MicHelp problem={problem} />}
                 <p>
-                  {saved
-                    ? `${saved === 1 ? "The answer you've given is" : `Your ${saved} answers so far are`} saved. The interviewer will repeat the current question.`
+                  {answered
+                    ? `${answered === 1 ? "The answer you've given is" : `Your ${answered} answers so far are`} saved. The interviewer will repeat the current question.`
                     : "The interviewer will ask the first question out loud. Answer when it finishes."}
                 </p>
                 <div className="actions">
@@ -366,7 +382,7 @@ export function InterviewRoom({ initial, typed }: { initial: State; typed: boole
                     <label htmlFor="typed">Your answer</label>
                     <textarea
                       id="typed" ref={box} rows={7} maxLength={MAX_TYPED} value={text} readOnly={phase !== "listening"} onChange={(e) => setText(e.target.value)}
-                      placeholder={phase === "speaking" ? "Your turn comes when the interviewer finishes, or click Skip to my answer." : "Type what you would say out loud."}
+                      placeholder="Type what you would say out loud."
                     />
                   </div>
                 ) : <div className={`stage stack ${phase === "listening" ? "on" : ""}`} style={{ "--gap": "12px" } as React.CSSProperties}>
@@ -395,11 +411,24 @@ export function InterviewRoom({ initial, typed }: { initial: State; typed: boole
                   ) : phase === "unsent" ? (
                     <button className="btn main" onClick={() => void send()}>Send my answer again</button>
                   ) : (
-                    <button className="btn main" onClick={() => void done(false)} disabled={phase !== "listening" || !armed || (typed && !text.trim())}>Done answering</button>
+                    <button className="btn main" onClick={() => void done(false)} disabled={phase !== "listening" || (typed ? !text.trim() : !armed)}>Done answering</button>
                   )}
                   {phase === "listening" && !spokenMs && !(typed && text) && <button className="btn quiet" onClick={() => void ask(turn)}>Repeat question</button>}
                   <button className="btn quiet" onClick={() => setConfirming(true)} disabled={phase === "sending" || phase === "leaving"}>End interview</button>
                 </div>
+                {answered > 0 && (
+                  <details className="more">
+                    <summary>Your earlier answers ({answered})</summary>
+                    <ol className="said">
+                      {said.map((a) => (
+                        <li key={a.id}>
+                          <p className="soft small">{a.prompt}</p>
+                          <p className="serif">{a.answer}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
                 <p className="small soft">{typed ? "This is a test account, so you type instead of speaking, with no time limit. " : ""}Pausing never ends your turn. Only Done answering does{!typed && ", or the 3-minute limit"}.</p>
               </>
             )}
